@@ -29,6 +29,7 @@ import type { UserRecord } from "@/services/user.service"
 import formService from "@/services/form.service"
 import { toast } from "sonner"
 import { validateEmail, validateIndianMobile } from "@/utils/validation"
+import { ADMIN_ALL_ALLOWED_PAGES } from "@/utils/navigation"
 import { DatePickerField } from "@/components/DynamicForm/DynamicField"
 
 interface UserFormModalProps {
@@ -221,8 +222,8 @@ export function UserFormModal({
 
             if (!isEdit) {
                 payload.allowedPages = role === "Admin"
-                    ? ["/qr-scanner", "/dashboard", "/projects", "/stores", "/tools", "/users", "/settings"]
-                    : ["/qr-scanner", "/dashboard", "/projects", "/stores"]
+                    ? [...ADMIN_ALL_ALLOWED_PAGES]
+                    : ["/qr-scanner", "/scanner", "/dashboard", "/projects", "/stores"]
                 payload.projects = []
                 payload.stores = []
             }

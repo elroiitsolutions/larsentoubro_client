@@ -161,19 +161,23 @@ function AppRoutes() {
                         {/* Redirect legacy settings/guest-users to /users */}
                         <Route path="/settings/guest-users" element={<Navigate to="/users" replace />} />
 
+                        {/* Settings Routes (enforced internally via allowedPages /settings or /reports) */}
+                        <Route path="/settings" element={<SettingsPage />} />
+                        <Route path="/settings/forms" element={<SettingsFormManagementPage />} />
+                        <Route path="/settings/reports" element={<ReportsPage />} />
+                        <Route path="/settings/reports/tools" element={<ReportsPage defaultTab="tools" />} />
+                        <Route path="/settings/tool-quick-view" element={<ToolViewConfigPage />} />
+                        <Route path="/settings/tool-details-view" element={<Navigate to="/settings/tool-quick-view" replace />} />
+                        <Route path="/settings/tool-view" element={<Navigate to="/settings/tool-quick-view" replace />} />
+
+                        {/* Trash Routes (enforced internally via allowedPages /trash) */}
+                        <Route path="/tools/trash" element={<Navigate to="/trash" replace />} />
+                        <Route path="/trash" element={<TrashPage />} />
+
                         {/* Admin-only Protected Routes */}
                         <Route element={<AdminRoute />}>
-                            <Route path="/tools/trash" element={<Navigate to="/trash" replace />} />
-                            <Route path="/trash" element={<TrashPage />} />
                             <Route path="/reports/logins" element={<ReportsPage defaultTab="logins" />} />
-                            <Route path="/settings" element={<SettingsPage />} />
-                            <Route path="/settings/forms" element={<SettingsFormManagementPage />} />
-                            <Route path="/settings/reports" element={<ReportsPage />} />
-                            <Route path="/settings/reports/tools" element={<ReportsPage defaultTab="tools" />} />
                             <Route path="/settings/reports/logins" element={<ReportsPage defaultTab="logins" />} />
-                            <Route path="/settings/tool-quick-view" element={<ToolViewConfigPage />} />
-                            <Route path="/settings/tool-details-view" element={<Navigate to="/settings/tool-quick-view" replace />} />
-                            <Route path="/settings/tool-view" element={<Navigate to="/settings/tool-quick-view" replace />} />
                         </Route>
                     </Route>
                 </Route>

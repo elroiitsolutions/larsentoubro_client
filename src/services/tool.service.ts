@@ -56,6 +56,17 @@ export interface ToolRecord {
     inspectionHistory?: any[];
 }
 
+export interface ExpiringToolNotificationRecord extends ToolRecord {
+    nextInspectionDueDate?: string;
+    dueDate?: string;
+    diffMs?: number;
+    isExpired?: boolean;
+    isExpiringSoon?: boolean;
+    daysRemaining?: number;
+    daysOverdue?: number;
+    hoursRemaining?: number;
+}
+
 export interface ToolListResponse {
     success: boolean;
     data: ToolRecord[];
@@ -472,6 +483,14 @@ export const toolService = {
         remarks?: string;
     }): Promise<{ success: boolean; message?: string; data?: any }> => {
         const response = await api.post('/api/tools/inspect', payload);
+        return response.data;
+    },
+
+    /**
+     * List tools that are expired or expiring within 3 months for notification alerts.
+     */
+    getExpiringNotifications: async (): Promise<{ success: boolean; data: ExpiringToolNotificationRecord[] }> => {
+        const response = await api.get('/api/tools/expiring-notifications');
         return response.data;
     },
 };

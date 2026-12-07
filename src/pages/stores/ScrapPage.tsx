@@ -43,6 +43,8 @@ import { ScrapModal } from "./ScrapModal"
 import { toast } from "sonner"
 import { useAuth } from "@/contexts/AuthContext"
 import { useSearchParams } from "react-router-dom"
+import { hasPagePermission } from "@/utils/navigation"
+import NoAccessPage from "../NoAccessPage"
 
 export function ScrapPage() {
     const { user } = useAuth()
@@ -317,6 +319,16 @@ export function ScrapPage() {
         { label: `Available for Disposal${statusCounts.pending > 0 ? ` (${statusCounts.pending})` : ' (0)'}`, value: "pending" },
         { label: `Disposed via DC${statusCounts.disposed > 0 ? ` (${statusCounts.disposed})` : ' (0)'}`, value: "disposed" }
     ]
+
+    const isRestricted = Boolean(
+        user &&
+        user.role !== "Admin" &&
+        !hasPagePermission(user.allowedPages, "/scrap")
+    )
+
+    if (isRestricted) {
+        return <NoAccessPage />
+    }
 
     return (
         <div className="w-full flex flex-col space-y-3 pt-1 pb-4 animate-in fade-in duration-300">

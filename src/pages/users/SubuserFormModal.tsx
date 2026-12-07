@@ -40,6 +40,7 @@ import storeService from "@/services/store.service"
 import { useAuth } from "@/contexts/AuthContext"
 import { toast } from "sonner"
 import { validateEmail } from "@/utils/validation"
+import { hasPagePermission, normalizeAllowedPages } from "@/utils/navigation"
 
 interface SubuserFormModalProps {
     isOpen: boolean
@@ -63,12 +64,13 @@ const DOCUMENT_CATEGORIES = [
 const ALL_POSSIBLE_PAGES = [
     { title: "QR Scanner", url: "/qr-scanner", desc: "Scan tool QR codes" },
     { title: "Dashboard", url: "/dashboard", desc: "Analytics & KPIs" },
-    { title: "Projects", url: "/projects", desc: "Project directory" },
-    { title: "Stores", url: "/stores", desc: "Store inventory" },
-    { title: "Tools", url: "/tools", desc: "Tool tracking" },
-    { title: "Challan History", url: "/challans/history", desc: "Delivery challans" },
+    { title: "Projects", url: "/projects", desc: "Project directory, stores & tools" },
+    { title: "Challan History", url: "/challans", desc: "Delivery & return challans" },
     { title: "Scrap", url: "/scrap", desc: "Scrap handling" },
     { title: "Profile Management", url: "/profiles", desc: "Vendors & suppliers" },
+    { title: "Trash", url: "/trash", desc: "Deleted tools archive & recovery" },
+    { title: "Reports & Analytics", url: "/reports", desc: "Operational reports & audit" },
+    { title: "Settings & Forms", url: "/settings", desc: "System config & form builder" },
 ]
 
 export function SubuserFormModal({
@@ -129,7 +131,7 @@ export function SubuserFormModal({
             return ALL_POSSIBLE_PAGES
         }
         const userPages = currentUser?.allowedPages || []
-        return ALL_POSSIBLE_PAGES.filter(p => userPages.includes(p.url) || (p.url === "/scrap" && userPages.includes("/tools/scrap")))
+        return ALL_POSSIBLE_PAGES.filter(p => p.url === "/qr-scanner" || hasPagePermission(userPages, p.url))
     }, [currentUser])
 
     const parentHasInspection = Boolean(currentUser?.role === "Admin" || currentUser?.hasInspectionAccess)
@@ -143,12 +145,12 @@ export function SubuserFormModal({
         return allProjects.filter(p => myProjIds.includes(p._id))
     }, [allProjects, currentUser])
 
-    // Compute stores belonging to allowed projects
+    // Compute stores strictly authorized under parent account AND belonging to subuser's selected projects
     const parentAllowedStores = React.useMemo(() => {
-        const allowedProjIds = parentAllowedProjects.map(p => p._id)
+        if (selectedProjects.length === 0) return []
         let stores = allStores.filter(s => {
             const pId = s.projectId || (s.project && typeof s.project === "object" ? s.project._id : s.project)
-            return allowedProjIds.includes(String(pId))
+            return selectedProjects.includes(String(pId))
         })
         if (currentUser?.role !== "Admin") {
             const myStoreIds = (currentUser?.stores || []).map((s: any) =>
@@ -157,7 +159,13 @@ export function SubuserFormModal({
             stores = stores.filter(s => myStoreIds.includes(String(s._id)))
         }
         return stores
-    }, [allStores, parentAllowedProjects, currentUser])
+    }, [allStores, selectedProjects, currentUser])
+
+    // Prune selected stores if their parent project is unchecked
+    React.useEffect(() => {
+        const availableIds = parentAllowedStores.map(s => String(s._id))
+        setSelectedStores(prev => prev.filter(id => availableIds.includes(String(id))))
+    }, [parentAllowedStores])
 
     // Initialize state on open/edit
     React.useEffect(() => {
@@ -172,7 +180,9 @@ export function SubuserFormModal({
             setEmail(editingSubuser.email || "")
             setUserId(editingSubuser.user_id || "")
             setPhone(editingSubuser.phonenumber || "")
-            const initialPages = (editingSubuser.allowedPages || ["/dashboard"]).map((p: string) => p === "/tools/scrap" ? "/scrap" : p);
+            const initialPages = normalizeAllowedPages(editingSubuser.allowedPages || ["/dashboard"])
+                .filter(p => p !== "/stores" && p !== "/tools");
+            if (!initialPages.includes("/qr-scanner")) initialPages.unshift("/qr-scanner");
             setAllowedPages(initialPages)
             setHasInspectionAccess(Boolean(editingSubuser.hasInspectionAccess))
             setDocuments(editingSubuser.documents || [])
@@ -181,6 +191,9 @@ export function SubuserFormModal({
                 typeof p === "object" ? p._id : p
             )
             setSelectedProjects(pIds)
+            if (pIds.length > 0 && parentAllowedPages.some(p => p.url === "/projects") && !initialPages.includes("/projects")) {
+                setAllowedPages([...initialPages, "/projects"])
+            }
 
             const sIds = (editingSubuser.stores || []).map((s: any) =>
                 typeof s === "object" ? s._id : s
@@ -195,6 +208,7 @@ export function SubuserFormModal({
             setPhone("")
             // Default to subset of parent's pages
             const defaultPages = parentAllowedPages.slice(0, 3).map(p => p.url)
+            if (!defaultPages.includes("/qr-scanner")) defaultPages.unshift("/qr-scanner");
             setAllowedPages(defaultPages)
             setHasInspectionAccess(false)
             setSelectedProjects([])
@@ -204,15 +218,29 @@ export function SubuserFormModal({
     }, [isOpen, editingSubuser, parentAllowedPages])
 
     const togglePage = (url: string) => {
+        if (url === "/qr-scanner") {
+            toast.info("QR Scanner is permanently enabled for all users.")
+            return
+        }
+        const isCurrentlySelected = allowedPages.includes(url)
+        if (url === "/projects" && isCurrentlySelected) {
+            setSelectedProjects([])
+            setSelectedStores([])
+        }
         setAllowedPages(prev =>
             prev.includes(url) ? prev.filter(p => p !== url) : [...prev, url]
         )
     }
 
     const toggleProject = (projId: string) => {
-        setSelectedProjects(prev =>
-            prev.includes(projId) ? prev.filter(id => id !== projId) : [...prev, projId]
-        )
+        setSelectedProjects(prev => {
+            const exists = prev.includes(projId)
+            const next = exists ? prev.filter(id => id !== projId) : [...prev, projId]
+            if (!exists && next.length > 0 && parentAllowedPages.some(p => p.url === "/projects")) {
+                setAllowedPages(pages => (pages.includes("/projects") ? pages : [...pages, "/projects"]))
+            }
+            return next
+        })
     }
 
     const toggleStore = (storeId: string) => {
@@ -306,14 +334,25 @@ export function SubuserFormModal({
         try {
             // Strict client-side validation to match backend hierarchy
             const parentPageUrls = parentAllowedPages.map(p => p.url)
-            const clampedPages = allowedPages.filter(p => parentPageUrls.includes(p))
+            const clampedPages = normalizeAllowedPages(allowedPages)
+                .filter(p => p !== "/users" && p !== "/stores" && p !== "/tools" && (parentPageUrls.includes(p) || p === "/qr-scanner"))
+            const hasProj = clampedPages.includes("/projects")
+            if (hasProj) {
+                clampedPages.push("/stores", "/tools")
+            }
+            if (!clampedPages.includes("/qr-scanner")) {
+                clampedPages.unshift("/qr-scanner")
+            }
+            if (!clampedPages.includes("/scanner")) {
+                clampedPages.push("/scanner")
+            }
 
             const payload: Record<string, unknown> = {
                 name: name.trim(),
                 email: email.trim(),
                 user_id: userId.trim(),
                 phonenumber: phone.trim(),
-                allowedPages: clampedPages,
+                allowedPages: Array.from(new Set(clampedPages)),
                 hasInspectionAccess: parentHasInspection ? hasInspectionAccess : false,
                 projects: selectedProjects,
                 stores: selectedStores,
@@ -535,7 +574,7 @@ export function SubuserFormModal({
                                     <div>
                                         <h3 className="text-xs font-bold text-foreground flex items-center gap-1.5">
                                             <LayoutDashboardIcon className="size-3.5 text-primary" />
-                                            <span>Allowed Pages ({allowedPages.length} of {parentAllowedPages.length} Granted)</span>
+                                            <span>Allowed Pages ({parentAllowedPages.filter(p => p.url === "/qr-scanner" || hasPagePermission(allowedPages, p.url)).length} of {parentAllowedPages.length} Granted)</span>
                                         </h3>
                                         <p className="text-[11px] text-muted-foreground mt-0.5">
                                             Only pages authorized for your account are displayed. Select which pages this subuser can access.
@@ -546,15 +585,19 @@ export function SubuserFormModal({
                                         variant="outline"
                                         size="sm"
                                         onClick={() => {
-                                            if (allowedPages.length === parentAllowedPages.length) {
-                                                setAllowedPages([])
+                                            const nonScanner = parentAllowedPages.filter(p => p.url !== "/qr-scanner");
+                                            const allGranted = nonScanner.every(p => hasPagePermission(allowedPages, p.url));
+                                            if (allGranted) {
+                                                setAllowedPages(["/qr-scanner"])
+                                                setSelectedProjects([])
+                                                setSelectedStores([])
                                             } else {
                                                 setAllowedPages(parentAllowedPages.map(p => p.url))
                                             }
                                         }}
                                         className="h-6.5 text-[11px] px-2 font-semibold rounded-md cursor-pointer self-start sm:self-auto"
                                     >
-                                        {allowedPages.length === parentAllowedPages.length ? "Revoke All" : "Grant All Available"}
+                                        {parentAllowedPages.filter(p => p.url !== "/qr-scanner").every(p => hasPagePermission(allowedPages, p.url)) ? "Revoke All" : "Grant All Available"}
                                     </Button>
                                 </div>
 
@@ -565,12 +608,15 @@ export function SubuserFormModal({
                                 ) : (
                                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
                                         {parentAllowedPages.map((page) => {
-                                            const isChecked = allowedPages.includes(page.url)
+                                            const isAlwaysAllowed = page.url === "/qr-scanner"
+                                            const isChecked = isAlwaysAllowed || allowedPages.includes(page.url)
                                             return (
                                                 <div
                                                     key={page.url}
-                                                    onClick={() => togglePage(page.url)}
-                                                    className={`flex items-center gap-2 p-2 rounded-lg border cursor-pointer transition-all ${
+                                                    onClick={() => !isAlwaysAllowed && togglePage(page.url)}
+                                                    className={`flex items-center gap-2 p-2 rounded-lg border transition-all ${
+                                                        isAlwaysAllowed ? "cursor-default opacity-95" : "cursor-pointer"
+                                                    } ${
                                                         isChecked
                                                             ? "bg-primary/10 border-primary text-foreground shadow-2xs"
                                                             : "bg-background border-border text-muted-foreground hover:border-border hover:text-foreground"
@@ -582,8 +628,17 @@ export function SubuserFormModal({
                                                         {isChecked && <CheckIcon className="size-2.5" />}
                                                     </div>
                                                     <div className="min-w-0 flex-1">
-                                                        <p className="text-[11px] font-bold truncate text-foreground">{page.title}</p>
-                                                        <p className="text-[9.5px] text-muted-foreground truncate">{page.desc}</p>
+                                                        <div className="flex items-center justify-between gap-1">
+                                                            <p className="text-[11px] font-bold truncate text-foreground">{page.title}</p>
+                                                            {isAlwaysAllowed && (
+                                                                <span className="text-[8px] font-bold px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-600 shrink-0">
+                                                                    Always Allowed
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                        <p className="text-[9.5px] text-muted-foreground truncate">
+                                                            {isAlwaysAllowed ? "Always permitted to all users" : page.desc}
+                                                        </p>
                                                     </div>
                                                 </div>
                                             )
@@ -689,7 +744,8 @@ export function SubuserFormModal({
                                     </div>
                                 </div>
 
-                                {/* Stores selection */}
+                                {/* Stores selection (Only shown when at least one project is selected) */}
+                                {selectedProjects.length > 0 && (
                                 <div className="space-y-1.5 pt-1.5 border-t border-border/40">
                                     <label className="text-[11px] font-semibold text-foreground/90 block">
                                         Assigned Stores ({selectedStores.length} of {parentAllowedStores.length} Selected)
@@ -714,10 +770,11 @@ export function SubuserFormModal({
                                             )
                                         })}
                                         {parentAllowedStores.length === 0 && (
-                                            <p className="text-[11px] text-muted-foreground italic">No stores available under assigned projects.</p>
+                                            <p className="text-[11px] text-muted-foreground italic">No stores available under selected projects.</p>
                                         )}
                                     </div>
                                 </div>
+                                )}
                             </div>
 
                             <div className="p-2.5 sm:p-3 bg-blue-500/10 border border-blue-500/20 rounded-lg text-[11px] text-blue-600 dark:text-blue-400 flex items-center gap-2">

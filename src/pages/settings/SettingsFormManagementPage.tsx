@@ -20,6 +20,24 @@ import formService from "@/services/form.service"
 import { useAuth } from "@/contexts/AuthContext"
 import NoAccessPage from "../NoAccessPage"
 
+const FORM_SUBTEXT_OVERRIDES: Record<string, { legacy: string[]; next: string }> = {
+    'create-project': {
+        legacy: ['Form for creating a new project'],
+        next: 'Configure project details, site information, and required fields for creating new projects.',
+    },
+    'create-store': {
+        legacy: ['Form for creating a new store'],
+        next: 'Configure store details, location information, and required fields for creating new stores.',
+    },
+    'tool-form': {
+        legacy: [
+            'Dynamic schema for creating and editing tools.',
+            'Configure customizable tool fields, dynamic validation periods (1 Year, 2 Years, 3 Years), and inspection options.',
+        ],
+        next: 'Configure dynamic fields, tool specifications, and validation rules for creating and editing tools.',
+    },
+};
+
 const getFormIcon = (slug: string) => {
     switch (slug) {
         case 'create-project':
@@ -64,14 +82,22 @@ export function SettingsFormManagementPage() {
         try {
             const data = await formService.getForms()
             if (data.success) {
-                const filtered = (data.data || []).filter(
-                    (f: any) =>
-                        f.slug !== 'create-user' &&
-                        f.slug !== 'user-form' &&
-                        f.slug !== 'vendor-form' &&
-                        f.slug !== 'tool-quick-view' &&
-                        f.slug !== 'tool-details-view'
-                );
+                const filtered = (data.data || [])
+                    .filter(
+                        (f: any) =>
+                            f.slug !== 'create-user' &&
+                            f.slug !== 'user-form' &&
+                            f.slug !== 'vendor-form' &&
+                            f.slug !== 'tool-quick-view' &&
+                            f.slug !== 'tool-details-view'
+                    )
+                    .map((f: any) => {
+                        const override = FORM_SUBTEXT_OVERRIDES[f.slug];
+                        if (override && (!f.description || override.legacy.includes(f.description.trim()))) {
+                            return { ...f, description: override.next };
+                        }
+                        return f;
+                    });
                 setForms(filtered);
             }
         } catch (err) {

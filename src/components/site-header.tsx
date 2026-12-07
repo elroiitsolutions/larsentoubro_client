@@ -476,10 +476,6 @@ export function SiteHeader() {
 
     return (
         <header className="sticky top-0 z-20 flex h-10 sm:h-11 shrink-0 items-center gap-2 border-b border-border/40 bg-background/80 backdrop-blur-md px-4 transition-all duration-300">
-            <SidebarTrigger className="-ml-1 hover:bg-muted/50 rounded-lg size-8 md:hidden text-foreground" title="Open navigation">
-                <MoreVertical className="size-4.5" />
-            </SidebarTrigger>
-            <Separator orientation="vertical" className="mx-1.5 h-4.5 bg-border/50 md:hidden" />
             <Breadcrumb>
                 <BreadcrumbList className="font-medium tracking-tight sm:gap-1.5 text-sm text-foreground/80 flex-nowrap items-center overflow-x-auto no-scrollbar">
                     {finalBreadcrumbs.map((item: any, index: number) => {

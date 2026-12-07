@@ -31,7 +31,7 @@ import {
     FileText
 } from "lucide-react"
 import { useAuth } from "@/contexts/AuthContext"
-import { useNavigate } from "react-router-dom"
+import { useNavigate, useSearchParams } from "react-router-dom"
 import { UserFormModal } from "./UserFormModal"
 import { SubuserFormModal } from "./SubuserFormModal"
 import userService, { type UserRecord } from "@/services/user.service"
@@ -46,6 +46,7 @@ import { DynamicGuestFields, getGuestFieldCanonicalKey, DEFAULT_GUEST_FIELDS } f
 import { validateEmail } from "@/utils/validation"
 import { toast } from "sonner"
 import NoAccessPage from "../NoAccessPage"
+import { countSelectablePages, hasPagePermission } from "@/utils/navigation"
 import { ConfirmDialog } from "@/components/ConfirmDialog"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover"
@@ -72,7 +73,11 @@ const EXTENSION_OPTIONS: { key: ExtensionDuration; label: string; days: number; 
 
 export function UsersPage() {
     const navigate = useNavigate()
+    const [searchParams, setSearchParams] = useSearchParams()
     const { user: currentUser } = useAuth()
+
+    const tabParam = searchParams.get("tab")
+    const extendGuestIdParam = searchParams.get("extendGuestId")
 
     const isAdmin = currentUser?.role === "Admin"
     const canManageSubusers = Boolean(isAdmin || currentUser?.canCreateUser)
@@ -104,6 +109,9 @@ export function UsersPage() {
 
     // Tab state: "internal" | "subusers" | "guests"
     const [activeTab, setActiveTab] = React.useState<"internal" | "subusers" | "guests">(() => {
+        if (tabParam === "internal" || tabParam === "subusers" || tabParam === "guests") {
+            return tabParam
+        }
         const saved = typeof window !== "undefined" ? localStorage.getItem("users_active_tab") : null
         if (saved === "internal" || saved === "subusers" || saved === "guests") {
             return saved as any
@@ -114,6 +122,13 @@ export function UsersPage() {
     React.useEffect(() => {
         localStorage.setItem("users_active_tab", activeTab)
     }, [activeTab])
+
+    // Keep active tab in sync if tab parameter changes in URL
+    React.useEffect(() => {
+        if (tabParam === "guests" || tabParam === "subusers" || tabParam === "internal") {
+            setActiveTab(tabParam as "internal" | "subusers" | "guests")
+        }
+    }, [tabParam])
 
     // Internal Users State (Admin only)
     const [users, setUsers] = React.useState<UserRecord[]>([])
@@ -382,6 +397,7 @@ export function UsersPage() {
                 setCreateGuestForm({ name: "", phone: "", email: "", organization: "", purpose: "", customFields: {} })
                 setCreateGuestErrors({})
                 fetchGuestUsers()
+                window.dispatchEvent(new Event('guest-users-updated'))
             }
         } catch (err: any) {
             toast.error(err?.response?.data?.message || "Failed to create guest user.")
@@ -507,6 +523,7 @@ export function UsersPage() {
                 setEditGuestModalOpen(false)
                 setSelectedGuest(null)
                 fetchGuestUsers()
+                window.dispatchEvent(new Event('guest-users-updated'))
             }
         } catch (err: any) {
             toast.error(err?.response?.data?.message || "Failed to update guest user.")
@@ -526,6 +543,21 @@ export function UsersPage() {
         setCalendarOpen(false)
         setExtendGuestModalOpen(true)
     }
+
+    // Auto-open extend guest dialog when navigated from notifications (?tab=guests&extendGuestId=<id>)
+    React.useEffect(() => {
+        if (extendGuestIdParam && guestUsers.length > 0) {
+            const target = guestUsers.find((g) => g._id === extendGuestIdParam)
+            if (target) {
+                setActiveTab("guests")
+                handleOpenExtendGuest(target)
+                // Clean the extendGuestId query param so it doesn't re-trigger on modal close
+                const nextParams = new URLSearchParams(searchParams)
+                nextParams.delete("extendGuestId")
+                setSearchParams(nextParams, { replace: true })
+            }
+        }
+    }, [extendGuestIdParam, guestUsers, searchParams, setSearchParams])
 
     const handleSelectPill = (key: ExtensionDuration | string, days: number) => {
         setSelectedDuration(key)
@@ -551,6 +583,7 @@ export function UsersPage() {
                 setExtendGuestModalOpen(false)
                 setSelectedGuest(null)
                 fetchGuestUsers()
+                window.dispatchEvent(new Event('guest-users-updated'))
             }
         } catch (err: any) {
             toast.error(err?.response?.data?.message || "Failed to extend access.")
@@ -569,12 +602,13 @@ export function UsersPage() {
         if (!selectedGuest) return
         setActionSubmitting(true)
         try {
-            const res = await guestUserService.rejectGuestUser(selectedGuest._id, rejectReason)
+            const res = await guestUserService.rejectGuestUser(selectedGuest._id, rejectReason, true)
             if (res.success) {
                 toast.success(`Access revoked and expired for "${res.data.name}".`)
                 setRejectGuestModalOpen(false)
                 setSelectedGuest(null)
                 fetchGuestUsers()
+                window.dispatchEvent(new Event('guest-users-updated'))
             }
         } catch (err: any) {
             toast.error(err?.response?.data?.message || "Failed to expire guest access.")
@@ -590,6 +624,7 @@ export function UsersPage() {
             if (res.success) {
                 toast.success(`Guest account "${deletingGuest.name}" deleted successfully.`)
                 setGuestUsers(prev => prev.filter(g => g._id !== deletingGuest._id))
+                window.dispatchEvent(new Event('guest-users-updated'))
             } else {
                 toast.error(res.message || "Failed to delete guest user")
             }
@@ -661,7 +696,13 @@ export function UsersPage() {
 
     const bentoCardClass = "rounded-2xl border border-border/60 bg-card shadow-xs transition-all overflow-hidden"
 
-    if (!canManageSubusers && !isAdmin) {
+    const canAccessUsersPage = Boolean(
+        isAdmin ||
+        canManageSubusers ||
+        hasPagePermission(currentUser?.allowedPages, "/users")
+    )
+
+    if (!canAccessUsersPage) {
         return <NoAccessPage />
     }
 
@@ -712,7 +753,7 @@ export function UsersPage() {
                     {/* 3. Guest Users Active -> Show Create Guest User only */}
                     {canManageSubusers && activeTab === "guests" && (
                         <Button
-                            className="gap-1.5 rounded-lg shadow-xs bg-indigo-600 hover:bg-indigo-700 text-white font-semibold cursor-pointer h-7.5 px-3 text-[11px]"
+                            className="gap-1.5 rounded-lg shadow-xs bg-primary hover:bg-primary/90 text-white font-semibold cursor-pointer h-7.5 px-3 text-[11px]"
                             onClick={() => {
                                 setCreateGuestForm({ name: "", phone: "", email: "", organization: "", purpose: "", customFields: {} })
                                 setCreateGuestErrors({})
@@ -881,7 +922,7 @@ export function UsersPage() {
                                                             <div className="space-y-1">
                                                                 <span className="text-xs font-semibold text-indigo-500 bg-indigo-500/10 px-2.5 py-1 rounded-lg inline-flex items-center gap-1.5">
                                                                     <LayoutDashboardIcon className="size-3.5" />
-                                                                    {(u.allowedPages || u.pagePermissions || []).length} Pages Allowed
+                                                                    {countSelectablePages(u.allowedPages || u.pagePermissions || [])} Pages Allowed
                                                                 </span>
                                                                 {(u.hasInspectionAccess || u.canInspect) && (
                                                                     <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1">

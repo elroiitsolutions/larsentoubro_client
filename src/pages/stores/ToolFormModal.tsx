@@ -21,6 +21,7 @@ import {
     InfoIcon
 } from "lucide-react";
 import { DatePickerField } from "@/components/DynamicForm/DynamicField";
+import { ValidationPeriodPicker } from "@/components/tools/ValidationPeriodPicker";
 
 interface ToolFormModalProps {
     storeId: string;
@@ -68,6 +69,7 @@ export function ToolFormModal({ storeId, onSuccess, tool, triggerButton }: ToolF
     const [selectedSupplierName, setSelectedSupplierName] = useState<string>("");
     const [formSchema, setFormSchema] = useState<any>(null);
     const [dateValues, setDateValues] = useState<Record<string, string>>({});
+    const [validationValue, setValidationValue] = useState<string>("");
 
     useEffect(() => {
         if (open) {
@@ -91,8 +93,11 @@ export function ToolFormModal({ storeId, onSuccess, tool, triggerButton }: ToolF
                 });
             }
             setDateValues(dates);
+            const initVal = tool.validityPeriod || tool.validation || tool.customFields?.validation || tool.customFields?.validityPeriod || "";
+            setValidationValue(initVal);
         } else {
             setDateValues({});
+            setValidationValue("");
         }
     }, [tool, open]);
 
@@ -323,6 +328,20 @@ export function ToolFormModal({ storeId, onSuccess, tool, triggerButton }: ToolF
                         placeholder={field.placeholder || "Select date"}
                     />
                     <input type="hidden" name={field.name} value={currentVal} />
+                </HorizontalField>
+            );
+        }
+
+        const isValidationField = field.name === 'validityPeriod' || field.name === 'validation' || (field.label && field.label.toLowerCase() === 'validation');
+        if (isValidationField) {
+            return (
+                <HorizontalField key={field.id} label={field.label || "Validation Period"} required={isRequired} hint={field.helperText}>
+                    <ValidationPeriodPicker
+                        value={validationValue !== undefined && validationValue !== "" ? validationValue : (defaultValue || "")}
+                        onChange={(val) => setValidationValue(val)}
+                        clearLabel="Select Unit (Month / Year)"
+                    />
+                    <input type="hidden" name={field.name} value={validationValue} />
                 </HorizontalField>
             );
         }

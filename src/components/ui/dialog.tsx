@@ -1,4 +1,5 @@
 import * as React from "react"
+import { createPortal } from "react-dom"
 import { X } from "lucide-react"
 import { cn } from "@/lib/utils"
 
@@ -15,16 +16,18 @@ export const DialogContext = React.createContext<{ onOpenChange: (open: boolean)
 
 export function Dialog({ open, onOpenChange, children }: DialogProps) {
   if (!open) return null
+  if (typeof document === "undefined") return null
 
-  return (
+  return createPortal(
     <DialogContext.Provider value={{ onOpenChange }}>
       <div 
-        className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4 overflow-y-auto animate-in fade-in-0 duration-200"
+        className="fixed inset-0 z-[100] bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto animate-in fade-in-0 duration-200"
         onClick={() => onOpenChange(false)}
       >
         {children}
       </div>
-    </DialogContext.Provider>
+    </DialogContext.Provider>,
+    document.body
   )
 }
 

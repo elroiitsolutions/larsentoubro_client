@@ -6,8 +6,7 @@ import {
     Truck,
     HelpCircle,
     Archive,
-    Hammer,
-    Activity
+    Hammer
 } from "lucide-react";
 import type { SummaryCardsData } from "@/services/dashboard.service";
 
@@ -25,10 +24,6 @@ export const SummaryCardsGrid: React.FC<Props> = ({ data }) => {
     const scrap = data.scrap || 0;
 
     const availPct = Math.min(100, Math.max(0, (available / total) * 100));
-    const movPct = Math.min(100, Math.max(0, (moving / total) * 100));
-    const repPct = Math.min(100, Math.max(0, (repair / total) * 100));
-    const misPct = Math.min(100, Math.max(0, (missing / total) * 100));
-    const scrPct = Math.min(100, Math.max(0, (scrap / total) * 100));
 
     // The exact card design requested from user screenshot with clean, small font sizes and old soft card colors
     const cards = [
@@ -171,91 +166,6 @@ export const SummaryCardsGrid: React.FC<Props> = ({ data }) => {
                         </div>
                     );
                 })}
-            </div>
-
-            {/* Visual Fleet Allocation & Health Distribution Strip */}
-            <div className="bg-card/70 border border-border/60 rounded-xl p-2 sm:p-2.5 backdrop-blur-md shadow-xs transition-all hover:border-border">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 mb-1.5">
-                    <div className="flex items-center gap-1.5">
-                        <div className="p-1 rounded-md bg-primary/10 text-primary">
-                            <Activity className="size-3" />
-                        </div>
-                        <span className="text-[10px] sm:text-[11px] font-semibold text-foreground uppercase tracking-wide">
-                            Fleet Allocation & Operational Health Distribution
-                        </span>
-                        <span className="text-[9px] sm:text-[10px] font-mono text-muted-foreground">
-                            ({data.totalTools.toLocaleString()} units)
-                        </span>
-                    </div>
-
-                    <div className="flex items-center gap-2.5 text-[9px] sm:text-[10px] font-medium text-muted-foreground flex-wrap">
-                        <span className="flex items-center gap-1">
-                            <span className="size-2 rounded-full bg-emerald-500 shadow-xs shadow-emerald-500/50" />
-                            <strong className="text-foreground">{data.available.toLocaleString()}</strong> Available ({availPct.toFixed(1)}%)
-                        </span>
-                        <span className="flex items-center gap-1">
-                            <span className="size-2 rounded-full bg-cyan-500 shadow-xs shadow-cyan-500/50" />
-                            <strong className="text-foreground">{moving}</strong> Moving ({movPct.toFixed(1)}%)
-                        </span>
-                        {repair > 0 && (
-                            <span className="flex items-center gap-1">
-                                <span className="size-2 rounded-full bg-amber-500 shadow-xs shadow-amber-500/50" />
-                                <strong className="text-foreground">{repair}</strong> Repair
-                            </span>
-                        )}
-                        {missing > 0 && (
-                            <span className="flex items-center gap-1">
-                                <span className="size-2 rounded-full bg-rose-500 shadow-xs shadow-rose-500/50" />
-                                <strong className="text-foreground">{missing}</strong> Missing
-                            </span>
-                        )}
-                        {scrap > 0 && (
-                            <span className="flex items-center gap-1">
-                                <span className="size-2 rounded-full bg-purple-500 shadow-xs shadow-purple-500/50" />
-                                <strong className="text-foreground">{scrap}</strong> Scrap
-                            </span>
-                        )}
-                    </div>
-                </div>
-
-                {/* Compact Progress Bar */}
-                <div className="h-2 w-full rounded-full bg-muted/60 overflow-hidden flex shadow-inner border border-border/40 p-0.5 gap-0.5">
-                    {availPct > 0 && (
-                        <div
-                            style={{ width: `${availPct}%` }}
-                            className="h-full rounded-l-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-500"
-                            title={`Available: ${data.available} (${availPct.toFixed(1)}%)`}
-                        />
-                    )}
-                    {movPct > 0 && (
-                        <div
-                            style={{ width: `${Math.max(1, movPct)}%` }}
-                            className="h-full bg-gradient-to-r from-cyan-500 to-sky-400 transition-all duration-500"
-                            title={`Moving / In Transit: ${moving}`}
-                        />
-                    )}
-                    {repPct > 0 && (
-                        <div
-                            style={{ width: `${Math.max(1, repPct)}%` }}
-                            className="h-full bg-gradient-to-r from-amber-500 to-orange-400 transition-all duration-500"
-                            title={`Under Repair: ${repair}`}
-                        />
-                    )}
-                    {misPct > 0 && (
-                        <div
-                            style={{ width: `${Math.max(1, misPct)}%` }}
-                            className="h-full bg-gradient-to-r from-rose-500 to-red-500 transition-all duration-500"
-                            title={`Missing: ${missing}`}
-                        />
-                    )}
-                    {scrPct > 0 && (
-                        <div
-                            style={{ width: `${Math.max(1, scrPct)}%` }}
-                            className="h-full rounded-r-full bg-gradient-to-r from-purple-500 to-violet-500 transition-all duration-500"
-                            title={`Scrap: ${scrap}`}
-                        />
-                    )}
-                </div>
             </div>
         </div>
     );
