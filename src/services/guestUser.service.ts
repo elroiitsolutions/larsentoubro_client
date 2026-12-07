@@ -114,10 +114,11 @@ export const guestUserService = {
     },
 
     /**
-     * Reject extension request and immediately expire access
+     * Reject extension request (declines extra days, access expires at scheduled validity end)
+     * If immediate=true, expires access right away.
      */
-    async rejectGuestUser(id: string, reason?: string): Promise<{ success: boolean; message: string; data: GuestUserRecord }> {
-        const response = await api.post(`/api/guest-users/${id}/reject`, { reason });
+    async rejectGuestUser(id: string, reason?: string, immediate: boolean = false): Promise<{ success: boolean; message: string; data: GuestUserRecord }> {
+        const response = await api.post(`/api/guest-users/${id}/reject`, { reason, immediate });
         return response.data;
     },
 

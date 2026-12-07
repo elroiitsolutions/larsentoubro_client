@@ -45,7 +45,7 @@ function PopoverContent({
   return (
     <PopoverPrimitive.Portal>
       <PopoverPrimitive.Positioner
-        className="isolate z-[100] outline-none"
+        className="isolate z-[200] outline-none"
         align={align}
         alignOffset={alignOffset}
         side={side}
@@ -54,7 +54,7 @@ function PopoverContent({
         <PopoverPrimitive.Popup
           data-slot="popover-content"
           className={cn(
-            "z-[100] w-auto rounded-2xl border border-border/80 bg-popover p-0 text-popover-foreground shadow-2xl ring-1 ring-foreground/5 backdrop-blur-xl outline-none duration-150 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
+            "z-[200] w-auto rounded-2xl border border-border/80 bg-popover p-0 text-popover-foreground shadow-2xl ring-1 ring-foreground/5 backdrop-blur-xl outline-none duration-150 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
             className
           )}
           {...props}

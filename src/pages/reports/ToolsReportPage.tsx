@@ -5,7 +5,6 @@ import { Input } from "@/components/ui/input";
 import {
     Wrench,
     FileSpreadsheet,
-    FileCode,
     RotateCcw,
     Calendar,
     Search,
@@ -31,7 +30,7 @@ import { toast } from "sonner";
 
 export function ToolsReportPage() {
     const [loading, setLoading] = useState(false);
-    const [exporting, setExporting] = useState<"excel" | "csv" | null>(null);
+    const [exporting, setExporting] = useState<"excel" | null>(null);
 
     // Dropdown Data
     const [projects, setProjects] = useState<ProjectRecord[]>([]);
@@ -133,7 +132,7 @@ export function ToolsReportPage() {
         setPage(1);
     };
 
-    const handleExport = async (format: "excel" | "csv") => {
+    const handleExport = async (format: "excel" = "excel") => {
         try {
             setExporting(format);
             const params = {
@@ -286,17 +285,6 @@ export function ToolsReportPage() {
                             >
                                 {exporting === "excel" ? <Loader2 className="size-4 animate-spin text-emerald-600" /> : <FileSpreadsheet className="size-4 text-emerald-600" />}
                                 <span>Export Excel</span>
-                            </Button>
-
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                disabled={exporting !== null || loading}
-                                onClick={() => handleExport("csv")}
-                                className="flex items-center gap-1.5 text-xs font-semibold"
-                            >
-                                {exporting === "csv" ? <Loader2 className="size-4 animate-spin text-blue-600" /> : <FileCode className="size-4 text-blue-600" />}
-                                <span>Export CSV</span>
                             </Button>
                         </div>
                     </CardTitle>

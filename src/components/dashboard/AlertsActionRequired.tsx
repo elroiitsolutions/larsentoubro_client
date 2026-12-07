@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import {
     AlertTriangle,
@@ -12,12 +12,63 @@ import {
 } from "lucide-react";
 import type { AlertItem } from "@/services/dashboard.service";
 
+const ONE_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+const getAutoClearLabel = (alert: AlertItem, nowMs: number): string | null => {
+    const expiryMs = alert.expiresAt
+        ? new Date(alert.expiresAt).getTime()
+        : alert.date
+        ? new Date(alert.date).getTime() + ONE_WEEK_MS
+        : NaN;
+
+    if (isNaN(expiryMs)) return null;
+    const remainingMs = expiryMs - nowMs;
+    if (remainingMs <= 0) return null;
+
+    const remainingHours = Math.ceil(remainingMs / (60 * 60 * 1000));
+    if (remainingHours < 24) {
+        return `Auto-clears in ${remainingHours}h`;
+    }
+    const remainingDays = Math.ceil(remainingMs / (24 * 60 * 60 * 1000));
+    return `Auto-clears in ${remainingDays}d`;
+};
+
 interface Props {
     alerts: AlertItem[];
     onAlertClick?: (alert: AlertItem) => void;
 }
 
-export const AlertsActionRequired: React.FC<Props> = ({ alerts, onAlertClick }) => {
+export const AlertsActionRequired: React.FC<Props> = ({ alerts = [], onAlertClick }) => {
+    // Live clock tick (every 60s) so alerts crossing the 7-day threshold auto-delete in real time
+    const [now, setNow] = useState(() => Date.now());
+
+    useEffect(() => {
+        const timer = setInterval(() => {
+            setNow(Date.now());
+        }, 60 * 1000);
+        return () => clearInterval(timer);
+    }, []);
+
+    // Explicitly exclude repair / damaged tools AND auto-delete alerts older than 1 week (7 days)
+    const activeAlerts = useMemo(() => {
+        const cutoff = now - ONE_WEEK_MS;
+        return (alerts || []).filter(a => {
+            const t = (a.type || "").toLowerCase();
+            const title = (a.title || "").toLowerCase();
+            if (t.includes("repair") || t.includes("damaged") || title.includes("repair") || title.includes("damaged")) {
+                return false;
+            }
+            if (a.expiresAt) {
+                const expTime = new Date(a.expiresAt).getTime();
+                if (!isNaN(expTime) && expTime <= now) return false;
+            } else if (a.date) {
+                const alertTime = new Date(a.date).getTime();
+                if (!isNaN(alertTime) && alertTime < cutoff) return false;
+            }
+            return true;
+        });
+    }, [alerts, now]);
+
     const [selectedTab, setSelectedTab] = useState<"all" | "missing" | "expired" | "other">("all");
 
     // Group counts
@@ -26,7 +77,7 @@ export const AlertsActionRequired: React.FC<Props> = ({ alerts, onAlertClick }) 
         let expired = 0;
         let other = 0;
 
-        alerts.forEach(a => {
+        activeAlerts.forEach(a => {
             const t = (a.type || "").toLowerCase();
             if (t.includes("missing")) {
                 missing++;
@@ -37,25 +88,32 @@ export const AlertsActionRequired: React.FC<Props> = ({ alerts, onAlertClick }) 
             }
         });
 
-        return { all: alerts.length, missing, expired, other };
-    }, [alerts]);
+        return { all: activeAlerts.length, missing, expired, other };
+    }, [activeAlerts]);
+
+    // Reset selected tab if its count drops to 0 after auto-expiry
+    useEffect(() => {
+        if (selectedTab === "missing" && counts.missing === 0) setSelectedTab("all");
+        else if (selectedTab === "expired" && counts.expired === 0) setSelectedTab("all");
+        else if (selectedTab === "other" && counts.other === 0) setSelectedTab("all");
+    }, [selectedTab, counts]);
 
     // Filtered list
     const filteredAlerts = useMemo(() => {
         if (selectedTab === "missing") {
-            return alerts.filter(a => (a.type || "").toLowerCase().includes("missing"));
+            return activeAlerts.filter(a => (a.type || "").toLowerCase().includes("missing"));
         }
         if (selectedTab === "expired") {
-            return alerts.filter(a => (a.type || "").toLowerCase().includes("expired"));
+            return activeAlerts.filter(a => (a.type || "").toLowerCase().includes("expired"));
         }
         if (selectedTab === "other") {
-            return alerts.filter(a => {
+            return activeAlerts.filter(a => {
                 const t = (a.type || "").toLowerCase();
                 return !t.includes("missing") && !t.includes("expired");
             });
         }
-        return alerts;
-    }, [alerts, selectedTab]);
+        return activeAlerts;
+    }, [activeAlerts, selectedTab]);
 
     const getAlertTheme = (type: string, severity: string) => {
         const t = (type || "").toLowerCase();
@@ -133,7 +191,7 @@ export const AlertsActionRequired: React.FC<Props> = ({ alerts, onAlertClick }) 
                                 <CardTitle className="text-sm sm:text-base font-bold tracking-tight text-foreground">
                                     Alerts & Action Required
                                 </CardTitle>
-                                {alerts.length > 0 && (
+                                {activeAlerts.length > 0 && (
                                     <span className="relative flex h-2 w-2">
                                         <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
                                         <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-500"></span>
@@ -141,7 +199,7 @@ export const AlertsActionRequired: React.FC<Props> = ({ alerts, onAlertClick }) 
                                 )}
                             </div>
                             <CardDescription className="text-[10px] sm:text-[11px] text-muted-foreground mt-0.5 leading-snug">
-                                Critical operational alerts requiring immediate management intervention
+                                Critical operational alerts (automatically cleared after 7 days)
                             </CardDescription>
                         </div>
                     </div>
@@ -149,13 +207,13 @@ export const AlertsActionRequired: React.FC<Props> = ({ alerts, onAlertClick }) 
                     <div className="flex items-center gap-2 self-start sm:self-center shrink-0">
                         <span className="text-[10px] sm:text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-gradient-to-r from-rose-600 to-red-600 text-white shadow-xs shadow-rose-500/30 flex items-center gap-1.5">
                             <AlertTriangle className="size-3" />
-                            <span>{alerts.length} Active Items</span>
+                            <span>{activeAlerts.length} Active Items</span>
                         </span>
                     </div>
                 </div>
 
                 {/* Filter Tabs */}
-                {alerts.length > 0 && (
+                {activeAlerts.length > 0 && (
                     <div className="flex items-center gap-1 pt-2 mt-1 border-t border-border/40 overflow-x-auto no-scrollbar">
                         <button
                             type="button"
@@ -247,6 +305,7 @@ export const AlertsActionRequired: React.FC<Props> = ({ alerts, onAlertClick }) 
                         const theme = getAlertTheme(alert.type, alert.severity);
                         const isExpired = (alert.type || "").toLowerCase().includes("expired");
                         const isClickable = !isExpired && Boolean(onAlertClick);
+                        const autoClearLabel = getAutoClearLabel(alert, now);
 
                         return (
                             <div
@@ -273,6 +332,12 @@ export const AlertsActionRequired: React.FC<Props> = ({ alerts, onAlertClick }) 
                                             {alert.toolId && (
                                                 <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-background/90 text-foreground border border-border/70 font-bold shadow-xs">
                                                     {alert.toolId}
+                                                </span>
+                                            )}
+                                            {autoClearLabel && (
+                                                <span className="text-[9px] px-1.5 py-0.5 rounded bg-muted/80 text-muted-foreground border border-border/60 font-semibold inline-flex items-center gap-1 shadow-2xs">
+                                                    <Clock className="size-2.5 text-muted-foreground" />
+                                                    {autoClearLabel}
                                                 </span>
                                             )}
                                             {alert.project && (

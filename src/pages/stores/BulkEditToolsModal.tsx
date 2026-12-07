@@ -13,6 +13,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import toolService from "@/services/tool.service";
 import profileService from "@/services/profile.service";
 import { DatePickerField } from "@/components/DynamicForm/DynamicField";
+import { ValidationPeriodPicker } from "@/components/tools/ValidationPeriodPicker";
 import { toast } from "sonner";
 import { Loader2, Edit3, AlertTriangle, CheckCircle2, ArrowLeft, X } from "lucide-react";
 
@@ -173,13 +174,11 @@ export function BulkEditToolsModal({
                         <div className="p-4 sm:p-5 space-y-3.5 max-h-[60vh] overflow-y-auto flex-1">
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
-                                    <Label className="text-[11px] font-semibold text-foreground/90 mb-1 block">Validation</Label>
-                                    <Input
-                                        type="text"
-                                        placeholder="e.g. 31-12-2028 or 2 Years"
+                                    <Label className="text-[11px] font-semibold text-foreground/90 mb-1 block">Validation Period</Label>
+                                    <ValidationPeriodPicker
                                         value={formValues.validityPeriod}
-                                        onChange={(e) => handleChange("validityPeriod", e.target.value)}
-                                        className="h-7.5 sm:h-8 rounded-lg text-xs px-2.5"
+                                        onChange={(val) => handleChange("validityPeriod", val)}
+                                        clearLabel="Do Not Change Validation"
                                     />
                                 </div>
 

@@ -29,23 +29,29 @@ import {
     XIcon,
     QrCode,
     Building2,
-    ClipboardCheck
+    ClipboardCheck,
+    FileText,
+    ArchiveIcon,
+    BarChart3Icon,
+    Trash2Icon
 } from "lucide-react"
 import projectService from "@/services/project.service"
 import storeService from "@/services/store.service"
 import userService from "@/services/user.service"
 import type { UserRecord } from "@/services/user.service"
 import { useAuth } from "@/contexts/AuthContext"
+import { ADMIN_ALL_ALLOWED_PAGES, hasPagePermission, normalizeAllowedPages } from "@/utils/navigation"
 import { toast } from "sonner"
 
 const AVAILABLE_PAGES = [
     { title: "QR Scanner", url: "/qr-scanner", icon: QrCode, desc: "Scan tool QR codes & verify validity" },
     { title: "Dashboard", url: "/dashboard", icon: LayoutDashboardIcon, desc: "Overview analytics & KPIs" },
-    { title: "Projects", url: "/projects", icon: FolderOpenIcon, desc: "Project directory & status" },
-    { title: "Stores", url: "/stores", icon: StoreIcon, desc: "Store inventory & management" },
-    { title: "Tools", url: "/tools", icon: StoreIcon, desc: "Tool tracking & inventory" },
-    { title: "Profile Management", url: "/profiles", icon: Building2, desc: "Vendors, Subcontractors & Scrap" },
-    { title: "Reports & Analytics", url: "/reports", icon: LayoutDashboardIcon, desc: "Operational registers & audit manifests" },
+    { title: "Projects", url: "/projects", icon: FolderOpenIcon, desc: "Project directory, stores & tools" },
+    { title: "Challan History", url: "/challans", icon: FileText, desc: "Delivery, return & transfer challans" },
+    { title: "Scrap", url: "/scrap", icon: ArchiveIcon, desc: "Scrap register & tool disposal" },
+    { title: "Profile Management", url: "/profiles", icon: Building2, desc: "Vendors, Subcontractors & Scrap Dealers" },
+    { title: "Trash", url: "/trash", icon: Trash2Icon, desc: "Deleted tools archive & recovery" },
+    { title: "Reports & Analytics", url: "/reports", icon: BarChart3Icon, desc: "Operational registers & audit manifests" },
     { title: "Users Management", url: "/users", icon: UsersIcon, desc: "Team list & access control" },
     { title: "Settings & Forms", url: "/settings", icon: Settings2Icon, desc: "System config & form builder" },
 ]
@@ -109,7 +115,11 @@ export function UserAccessPage() {
                 setName(u.name || "")
                 setEmail(u.email || "")
                 setPhone(u.phonenumber || "")
-                setAllowedPages(u.allowedPages || ["/dashboard", "/projects", "/stores"])
+                const initialPages = normalizeAllowedPages(
+                    u.allowedPages || ["/dashboard", "/projects"]
+                ).filter(p => p !== "/stores" && p !== "/tools")
+                const withScanner = initialPages.includes("/qr-scanner") ? initialPages : ["/qr-scanner", ...initialPages]
+                setAllowedPages(withScanner)
                 setHasInspectionAccess(Boolean(u.role === "Admin" || u.hasInspectionAccess))
                 setCanCreateUser(Boolean(u.role === "Admin" || u.canCreateUser))
 
@@ -132,6 +142,9 @@ export function UserAccessPage() {
                     typeof p === "object" ? p._id : p
                 )
                 setSelectedProjects(pIds)
+                if (pIds.length > 0 && u.role !== "Vendor" && !withScanner.includes("/projects")) {
+                    setAllowedPages([...withScanner, "/projects"])
+                }
 
                 const sIds = (u.stores || []).map((s: any) =>
                     typeof s === "object" ? s._id : s
@@ -240,29 +253,17 @@ export function UserAccessPage() {
         return groups
     }, [filteredStores])
 
-    // Automatically enable Projects Page permission if any Project is assigned
-    React.useEffect(() => {
-        if (selectedProjects.length > 0) {
-            setAllowedPages((prev) =>
-                prev.includes("/projects") ? prev : [...prev, "/projects"]
-            )
-        }
-    }, [selectedProjects])
-
-    // Automatically enable Stores & Tools Page permission if any Store is assigned
-    React.useEffect(() => {
-        if (selectedStores.length > 0) {
-            setAllowedPages((prev) => {
-                const next = [...prev]
-                if (!next.includes("/stores")) next.push("/stores")
-                if (!next.includes("/tools")) next.push("/tools")
-                return next
-            })
-        }
-    }, [selectedStores])
-
     const togglePage = (url: string) => {
         if (userRecord?.role === "Admin" || userRecord?.role === "Vendor") return;
+        if (url === "/qr-scanner") {
+            toast.info("QR Scanner is permanently enabled for all users.")
+            return;
+        }
+        const isCurrentlySelected = allowedPages.includes(url)
+        if (url === "/projects" && isCurrentlySelected) {
+            setSelectedProjects([])
+            setSelectedStores([])
+        }
         setAllowedPages((prev) =>
             prev.includes(url)
                 ? prev.filter((p) => p !== url)
@@ -271,11 +272,14 @@ export function UserAccessPage() {
     }
 
     const toggleProject = (projId: string) => {
-        setSelectedProjects((prev) =>
-            prev.includes(projId)
-                ? prev.filter((id) => id !== projId)
-                : [...prev, projId]
-        )
+        setSelectedProjects((prev) => {
+            const exists = prev.includes(projId)
+            const next = exists ? prev.filter((id) => id !== projId) : [...prev, projId]
+            if (!exists && next.length > 0 && displayedAvailablePages.some((p) => p.url === "/projects")) {
+                setAllowedPages((pages) => (pages.includes("/projects") ? pages : [...pages, "/projects"]))
+            }
+            return next
+        })
     }
 
     const toggleStore = (storeId: string) => {
@@ -288,13 +292,14 @@ export function UserAccessPage() {
 
     const handleSelectAllPages = () => {
         if (userRecord?.role === "Admin" || userRecord?.role === "Vendor") return;
-        const allSelected = allowedPages.length === AVAILABLE_PAGES.length && hasInspectionAccess;
+        const nonScannerPages = displayedAvailablePages.filter(p => p.url !== "/qr-scanner")
+        const allSelected = nonScannerPages.every(p => hasPagePermission(allowedPages, p.url));
         if (allSelected) {
-            setAllowedPages([])
-            setHasInspectionAccess(false)
+            setAllowedPages(["/qr-scanner"])
+            setSelectedProjects([])
+            setSelectedStores([])
         } else {
-            setAllowedPages(AVAILABLE_PAGES.map((p) => p.url))
-            setHasInspectionAccess(true)
+            setAllowedPages(displayedAvailablePages.map((p) => p.url))
         }
     }
 
@@ -311,6 +316,9 @@ export function UserAccessPage() {
             setSelectedProjects((prev) =>
                 Array.from(new Set([...prev, ...filteredIds]))
             )
+            if (filteredIds.length > 0 && displayedAvailablePages.some((p) => p.url === "/projects")) {
+                setAllowedPages((pages) => (pages.includes("/projects") ? pages : [...pages, "/projects"]))
+            }
         }
     }
 
@@ -332,9 +340,13 @@ export function UserAccessPage() {
 
     // Filter displayed available pages if configuring a subuser
     const displayedAvailablePages = React.useMemo(() => {
-        if (userRecord?.role === "Subuser" && parentUserRecord && parentUserRecord.role !== "Admin") {
-            const parentPages = parentUserRecord.allowedPages || []
-            return AVAILABLE_PAGES.filter(p => parentPages.includes(p.url))
+        if (userRecord?.role === "Subuser") {
+            const subuserPool = AVAILABLE_PAGES.filter(p => p.url !== "/users")
+            if (parentUserRecord && parentUserRecord.role !== "Admin") {
+                const parentPages = parentUserRecord.allowedPages || []
+                return subuserPool.filter(p => p.url === "/qr-scanner" || hasPagePermission(parentPages, p.url))
+            }
+            return subuserPool
         }
         return AVAILABLE_PAGES
     }, [userRecord, parentUserRecord])
@@ -350,29 +362,39 @@ export function UserAccessPage() {
 
         setSaving(true)
         try {
-            let finalAllowedPages = [...allowedPages]
+            let finalAllowedPages = normalizeAllowedPages(allowedPages).filter(
+                p => p !== "/stores" && p !== "/tools"
+            )
+
             if (userRecord.role === "Admin") {
-                finalAllowedPages = AVAILABLE_PAGES.map((p) => p.url)
+                finalAllowedPages = [...ADMIN_ALL_ALLOWED_PAGES]
             } else if (userRecord.role === "Vendor") {
-                finalAllowedPages = ["/stores", "/tools"]
-            } else if (userRecord.role === "Subuser" && parentUserRecord && parentUserRecord.role !== "Admin") {
-                const parentPages = parentUserRecord.allowedPages || []
-                finalAllowedPages = finalAllowedPages.filter(p => parentPages.includes(p))
+                finalAllowedPages = ["/qr-scanner", "/scanner", "/stores", "/tools"]
             } else {
-                if (selectedProjects.length > 0 && !finalAllowedPages.includes("/projects")) {
-                    finalAllowedPages.push("/projects")
+                if (userRecord.role === "Subuser") {
+                    finalAllowedPages = finalAllowedPages.filter(p => p !== "/users")
+                    if (parentUserRecord && parentUserRecord.role !== "Admin") {
+                        const parentPages = parentUserRecord.allowedPages || []
+                        finalAllowedPages = finalAllowedPages.filter(p => p === "/qr-scanner" || hasPagePermission(parentPages, p))
+                    }
                 }
-                if (selectedStores.length > 0) {
-                    if (!finalAllowedPages.includes("/stores")) finalAllowedPages.push("/stores")
-                    if (!finalAllowedPages.includes("/tools")) finalAllowedPages.push("/tools")
+                if (finalAllowedPages.includes("/projects")) {
+                    finalAllowedPages.push("/stores", "/tools")
                 }
+            }
+
+            if (!finalAllowedPages.includes("/qr-scanner")) {
+                finalAllowedPages.unshift("/qr-scanner")
+            }
+            if (!finalAllowedPages.includes("/scanner")) {
+                finalAllowedPages.push("/scanner")
             }
 
             const payload: Record<string, unknown> = {
                 name: name.trim(),
                 email: email.trim(),
                 phonenumber: phone.trim(),
-                allowedPages: finalAllowedPages,
+                allowedPages: Array.from(new Set(finalAllowedPages)),
                 hasInspectionAccess: userRecord.role === "Admin" ? true : (parentAllowsInspection && hasInspectionAccess),
                 canCreateUser: userRecord.role === "Admin" ? true : userRecord.role === "Subuser" ? false : canCreateUser,
                 projects: selectedProjects,
@@ -489,7 +511,7 @@ export function UserAccessPage() {
                             className="h-7.5 rounded-lg text-[11px] font-semibold px-2.5 gap-1.5 cursor-pointer"
                         >
                             <UserIcon className="size-3 text-primary" />
-                            <span>{isEditingProfile ? "Hide Profile Editor" : "Edit Profile / Password"}</span>
+                            <span>{isEditingProfile ? "Hide Profile Editor" : "Edit Profile"}</span>
                         </Button>
                         <Button
                             variant="outline"
@@ -564,18 +586,25 @@ export function UserAccessPage() {
                     </div>
                     <div className="flex items-center gap-2">
                         <span className="text-[10px] font-bold font-mono px-2 py-0.5 rounded-full bg-primary/10 text-primary">
-                            {(userRecord?.role === "Admin" ? AVAILABLE_PAGES.length + 1 : allowedPages.length + (hasInspectionAccess ? 1 : 0))} of {AVAILABLE_PAGES.length + 1} Allowed
+                            {(userRecord?.role === "Admin"
+                                ? displayedAvailablePages.length
+                                : userRecord?.role === "Vendor"
+                                    ? displayedAvailablePages.filter(p => p.url === "/qr-scanner" || p.url === "/stores" || p.url === "/tools").length
+                                    : displayedAvailablePages.filter(p => p.url === "/qr-scanner" || hasPagePermission(allowedPages, p.url)).length
+                            )} of {displayedAvailablePages.length} Allowed
                         </span>
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={handleSelectAllPages}
-                            className="h-7 rounded-lg text-[11px] font-semibold px-2.5 cursor-pointer"
-                        >
-                            {(allowedPages.length === AVAILABLE_PAGES.length && hasInspectionAccess)
-                                ? "Revoke All"
-                                : "Grant All"}
-                        </Button>
+                        {userRecord?.role !== "Admin" && userRecord?.role !== "Vendor" && (
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={handleSelectAllPages}
+                                className="h-7 rounded-lg text-[11px] font-semibold px-2.5 cursor-pointer"
+                            >
+                                {displayedAvailablePages.filter(p => p.url !== "/qr-scanner").every(p => hasPagePermission(allowedPages, p.url))
+                                    ? "Revoke All"
+                                    : "Grant All"}
+                            </Button>
+                        )}
                     </div>
                 </CardHeader>
                 <CardContent className="p-3.5 space-y-3">
@@ -605,14 +634,15 @@ export function UserAccessPage() {
                             </div>
                         </div>
                     )}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2">
                         {displayedAvailablePages.map((page) => {
-                            const isChecked = userRecord?.role === "Admin"
+                            const isAlwaysAllowed = page.url === "/qr-scanner"
+                            const isChecked = isAlwaysAllowed || (userRecord?.role === "Admin"
                                 ? true
                                 : userRecord?.role === "Vendor"
-                                    ? (page.url === "/stores" || page.url === "/tools")
-                                    : allowedPages.includes(page.url)
-                            const isLocked = userRecord?.role === "Admin" || userRecord?.role === "Vendor"
+                                    ? (page.url === "/stores" || page.url === "/tools" || page.url === "/qr-scanner")
+                                    : hasPagePermission(allowedPages, page.url))
+                            const isLocked = isAlwaysAllowed || userRecord?.role === "Admin" || userRecord?.role === "Vendor"
                             const IconComponent = page.icon
                             return (
                                 <div
@@ -636,52 +666,24 @@ export function UserAccessPage() {
                                         {isChecked && <CheckIcon className="size-2.5" />}
                                     </div>
                                     <div className="min-w-0 flex-1">
-                                        <p className="text-xs font-bold flex items-center gap-1.5 text-foreground truncate">
-                                            <IconComponent className="size-3.5 shrink-0 text-primary" />
-                                            {page.title}
-                                        </p>
+                                        <div className="flex items-center justify-between gap-1">
+                                            <p className="text-xs font-bold flex items-center gap-1.5 text-foreground truncate">
+                                                <IconComponent className="size-3.5 shrink-0 text-primary" />
+                                                {page.title}
+                                            </p>
+                                            {isAlwaysAllowed && (
+                                                <span className="text-[8.5px] font-bold px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 shrink-0">
+                                                    Always Allowed
+                                                </span>
+                                            )}
+                                        </div>
                                         <p className="text-[10px] text-muted-foreground truncate mt-0.5">
-                                            {page.desc}
+                                            {isAlwaysAllowed ? "Always permitted to all users" : page.desc}
                                         </p>
                                     </div>
                                 </div>
                             )
                         })}
-
-                        {/* Tool Inspection Permission Card in Main Grid */}
-                        <div
-                            onClick={() => {
-                                if (userRecord?.role !== "Admin" && parentAllowsInspection) {
-                                    setHasInspectionAccess(prev => !prev)
-                                }
-                            }}
-                            className={`flex items-center gap-2.5 p-2 sm:p-2.5 rounded-lg border transition-all ${
-                                userRecord?.role === "Admin" || !parentAllowsInspection ? "cursor-default opacity-95" : "cursor-pointer"
-                            } ${
-                                (userRecord?.role === "Admin" || (hasInspectionAccess && parentAllowsInspection))
-                                    ? "bg-emerald-500/10 border-emerald-500 text-foreground shadow-xs ring-1 ring-emerald-500/30"
-                                    : "bg-background/60 border-border/70 text-muted-foreground hover:border-border hover:text-foreground"
-                            }`}
-                        >
-                            <div
-                                className={`size-3.5 rounded flex items-center justify-center border shrink-0 transition-colors ${
-                                    (userRecord?.role === "Admin" || (hasInspectionAccess && parentAllowsInspection))
-                                        ? "bg-emerald-600 border-emerald-600 text-white"
-                                        : "border-border/80 bg-background"
-                                    }`}
-                            >
-                                {(userRecord?.role === "Admin" || (hasInspectionAccess && parentAllowsInspection)) && <CheckIcon className="size-3" />}
-                            </div>
-                            <div className="min-w-0 flex-1">
-                                <p className="text-xs font-bold flex items-center gap-1.5 text-foreground truncate">
-                                    <ClipboardCheck className="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                                    <span className="truncate">Tool Inspection</span>
-                                </p>
-                                <p className="text-[10px] text-muted-foreground truncate mt-0.5">
-                                    Quality pass/fail & repair/scrap
-                                </p>
-                            </div>
-                        </div>
                     </div>
                 </CardContent>
             </Card>
@@ -1011,7 +1013,8 @@ export function UserAccessPage() {
                 </CardContent>
             </Card>
 
-            {/* SECTION 3: STORE ACCESS (Project -> Store Dependency) */}
+            {/* SECTION 4: STORE ACCESS (Only visible when at least 1 Project is selected) */}
+            {selectedProjects.length > 0 && (
             <Card className="rounded-xl border border-border/60 bg-card/60 backdrop-blur-xs shadow-2xs overflow-hidden shrink-0 mb-4">
                 <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/50 bg-muted/20 px-3.5 py-2 sm:px-4 sm:py-2.5">
                     <div>
@@ -1174,6 +1177,7 @@ export function UserAccessPage() {
                     )}
                 </CardContent>
             </Card>
+            )}
         </div>
     )
 }

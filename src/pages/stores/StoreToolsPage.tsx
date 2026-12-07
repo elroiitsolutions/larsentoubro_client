@@ -53,6 +53,7 @@ import { DeleteProgressModal } from "./DeleteProgressModal"
 import { QuickToolViewModal } from "@/components/tools/QuickToolViewModal"
 import { useAuth } from "@/contexts/AuthContext"
 import NoAccessPage from "../NoAccessPage"
+import { hasPagePermission } from "@/utils/navigation"
 
 const statusColors: Record<string, string> = {
     "Available": "bg-emerald-500/15 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400 ring-1 ring-emerald-500/30 shadow-sm",
@@ -93,7 +94,25 @@ const renderFieldValue = (tool: any, key: string) => {
     } else if (key === 'validation') {
         const rawVal = tool.validityPeriod || tool.validation || tool.customFields?.validation || tool.customFields?.validityPeriod;
         if (rawVal && rawVal !== 'N/A' && rawVal !== '-' && String(rawVal).trim() !== '') {
-            val = rawVal;
+            const str = String(rawVal).trim();
+            const monthMatch = str.match(/^(\d+)\s*months?$/i);
+            if (monthMatch) {
+                const months = parseInt(monthMatch[1], 10);
+                if (months >= 12 && months % 12 === 0) {
+                    const y = months / 12;
+                    val = `${y} ${y === 1 ? 'Year' : 'Years'}`;
+                } else {
+                    val = `${months} ${months === 1 ? 'Month' : 'Months'}`;
+                }
+            } else {
+                const yearMatch = str.match(/^(\d+)\s*years?$/i);
+                if (yearMatch) {
+                    const y = parseInt(yearMatch[1], 10);
+                    val = `${y} ${y === 1 ? 'Year' : 'Years'}`;
+                } else {
+                    val = str;
+                }
+            }
         } else {
             const purchaserStr = (tool.purchaserName || tool.customFields?.purchaserName || '').trim().toLowerCase();
             if (purchaserStr === 'third party inspection' || purchaserStr.includes('third party inspection')) {
@@ -426,11 +445,11 @@ export function StoreToolsPage({ overrideStoreId }: { overrideStoreId?: string }
     const [total, setTotal] = useState(0);
     const [totalPages, setTotalPages] = useState(1);
 
-    const [search, setSearch] = useState("");
+    const [search, setSearch] = useState(() => searchParams.get("search") || "");
     const [category, setCategory] = useState("All");
     const [status, setStatus] = useState(() => searchParams.get("status") || "All");
     const [printStatus, setPrintStatus] = useState("All");
-    const [expiryFilter, setExpiryFilter] = useState("All"); // "All" | "expired" | "expiring_soon" | "valid"
+    const [expiryFilter, setExpiryFilter] = useState(() => searchParams.get("expiryStatus") || searchParams.get("expiry") || "All"); // "All" | "expired" | "expiring_soon" | "valid"
 
     // Enterprise All Tools Mode Project & Store Filters
     const [selectedProject, setSelectedProject] = useState<string>("All");
@@ -498,6 +517,16 @@ export function StoreToolsPage({ overrideStoreId }: { overrideStoreId?: string }
         const urlStatus = searchParams.get("status");
         if (urlStatus && urlStatus !== status) {
             setStatus(urlStatus);
+            setPage(1);
+        }
+        const urlExpiry = searchParams.get("expiryStatus") || searchParams.get("expiry");
+        if (urlExpiry && urlExpiry !== expiryFilter) {
+            setExpiryFilter(urlExpiry);
+            setPage(1);
+        }
+        const urlSearch = searchParams.get("search");
+        if (urlSearch && urlSearch !== search) {
+            setSearch(urlSearch);
             setPage(1);
         }
     }, [searchParams]);
@@ -1055,7 +1084,7 @@ export function StoreToolsPage({ overrideStoreId }: { overrideStoreId?: string }
         user &&
         user.role !== "Admin" &&
         user.role !== "Vendor" &&
-        (!user.allowedPages || (!user.allowedPages.includes("/stores") && !user.allowedPages.includes("/tools")))
+        !hasPagePermission(user.allowedPages, "/tools")
     );
 
     const assignedStoreIds = (user?.stores || []).map((s: any) =>

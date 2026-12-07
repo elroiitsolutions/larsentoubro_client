@@ -16,6 +16,7 @@ import { useAuth } from "@/contexts/AuthContext"
 import { toast } from "sonner"
 import NoAccessPage from "../NoAccessPage"
 import { ConfirmDialog } from "@/components/ConfirmDialog"
+import { hasPagePermission } from "@/utils/navigation"
 
 const defaultStoreFields = [
     { id: "storeName", name: "storeName", label: "Store Name" },
@@ -290,7 +291,7 @@ export function StoresPage() {
         user &&
         user.role !== "Admin" &&
         user.role !== "Vendor" &&
-        (!user.allowedPages || !user.allowedPages.includes("/stores"))
+        !hasPagePermission(user.allowedPages, "/stores")
     );
 
     if (isPageRestricted) {

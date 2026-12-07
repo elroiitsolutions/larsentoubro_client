@@ -29,9 +29,13 @@ import { generateDeliveryChallanPDF, generateReturnChallanPDF, generateTransferC
 import { ChallanDetailModal } from "./ChallanDetailModal";
 import { ReturnToolSelectModal } from "./ReturnToolSelectModal";
 import { DatePickerField } from "@/components/DynamicForm/DynamicField";
+import { useAuth } from "@/contexts/AuthContext";
+import { hasPagePermission } from "@/utils/navigation";
+import NoAccessPage from "../NoAccessPage";
 import { toast } from "sonner";
 
 export function ChallanHistoryPage() {
+    const { user } = useAuth();
     const navigate = useNavigate();
 
     const [challans, setChallans] = useState<ChallanRecord[]>([]);
@@ -288,6 +292,17 @@ export function ChallanHistoryPage() {
         { label: "Transfer", value: "Transfer" },
         { label: "Completed", value: "Completed" }
     ];
+
+    const isRestricted = Boolean(
+        user &&
+        user.role !== "Admin" &&
+        user.role !== "Vendor" &&
+        !hasPagePermission(user.allowedPages, "/challans")
+    );
+
+    if (isRestricted) {
+        return <NoAccessPage />;
+    }
 
     return (
         <div className="w-full flex flex-col space-y-3 pt-1 pb-4 animate-in fade-in duration-300">

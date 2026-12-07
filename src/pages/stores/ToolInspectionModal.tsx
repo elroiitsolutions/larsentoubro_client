@@ -139,7 +139,14 @@ export function ToolInspectionModal({
             sampleTool.dateOfSupply || sampleTool.createdAt
         )
         const computed = new Date(startDate)
-        computed.setFullYear(computed.getFullYear() + years)
+        const lowerVal = selectedValidation.toLowerCase()
+        if (lowerVal.includes("month") || lowerVal.includes("mo")) {
+            computed.setMonth(computed.getMonth() + years)
+        } else if (lowerVal.includes("day")) {
+            computed.setDate(computed.getDate() + years)
+        } else {
+            computed.setFullYear(computed.getFullYear() + years)
+        }
 
         const mm = String(computed.getMonth() + 1).padStart(2, "0")
         const dd = String(computed.getDate()).padStart(2, "0")

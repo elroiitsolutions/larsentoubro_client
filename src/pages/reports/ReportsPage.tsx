@@ -6,7 +6,6 @@ import { Input } from "@/components/ui/input";
 import {
     Wrench,
     FileSpreadsheet,
-    FileCode,
     RotateCcw,
     Calendar,
     Search,
@@ -40,6 +39,8 @@ import vendorService, { type VendorRecord } from "@/services/vendor.service";
 import profileService, { type ProfileRecord } from "@/services/profile.service";
 import { DatePickerField } from "@/components/DynamicForm/DynamicField";
 import { useAuth } from "@/contexts/AuthContext";
+import { hasPagePermission } from "@/utils/navigation";
+import NoAccessPage from "../NoAccessPage";
 import { toast } from "sonner";
 
 export type ReportTab =
@@ -75,7 +76,7 @@ export function ReportsPage({ defaultTab }: ReportsPageProps) {
 
     // Global loading & export states
     const [loading, setLoading] = useState(false);
-    const [exporting, setExporting] = useState<"excel" | "csv" | null>(null);
+    const [exporting, setExporting] = useState<"excel" | null>(null);
 
     // Master Dropdown Data
     const [projects, setProjects] = useState<ProjectRecord[]>([]);
@@ -290,7 +291,7 @@ export function ReportsPage({ defaultTab }: ReportsPageProps) {
     };
 
     // Universal Export Handler
-    const handleExport = async (format: "excel" | "csv") => {
+    const handleExport = async (format: "excel" = "excel") => {
         setExporting(format);
         try {
             const baseParams: Record<string, any> = {
@@ -427,6 +428,16 @@ export function ReportsPage({ defaultTab }: ReportsPageProps) {
         setPage(1);
     };
 
+    const isRestricted = Boolean(
+        user &&
+        user.role !== "Admin" &&
+        !hasPagePermission(user.allowedPages, "/reports")
+    );
+
+    if (isRestricted) {
+        return <NoAccessPage />;
+    }
+
     return (
         <div className="w-full flex flex-col space-y-3 pt-1 pb-4 animate-in fade-in duration-300">
             {/* Header & Title Section */}
@@ -467,17 +478,6 @@ export function ReportsPage({ defaultTab }: ReportsPageProps) {
                     >
                         {exporting === "excel" ? <Loader2 className="size-3 animate-spin" /> : <FileSpreadsheet className="size-3 text-emerald-600" />}
                         Export Excel
-                    </Button>
-
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={exporting !== null || loading}
-                        onClick={() => handleExport("csv")}
-                        className="rounded-lg h-7.5 px-2.5 gap-1.5 text-[11px] font-semibold"
-                    >
-                        {exporting === "csv" ? <Loader2 className="size-3 animate-spin text-blue-600" /> : <FileCode className="size-3 text-blue-600" />}
-                        Export CSV
                     </Button>
                 </div>
             </div>
@@ -1281,7 +1281,6 @@ export function ReportsPage({ defaultTab }: ReportsPageProps) {
                                         {renderSortHeader("Login Time", "loginAt")}
                                         {renderSortHeader("Status", "status")}
                                         <th className="px-4 py-3 text-[11px] font-semibold uppercase text-muted-foreground">Approval Decision</th>
-                                        <th className="px-4 py-3 text-[11px] font-semibold uppercase text-muted-foreground">Device / IP</th>
                                     </tr>
                                 </thead>
                             )}
@@ -1610,10 +1609,6 @@ export function ReportsPage({ defaultTab }: ReportsPageProps) {
                                                     ) : (
                                                         <span className="text-muted-foreground">-</span>
                                                     )}
-                                                </td>
-                                                <td className="px-4 py-3 text-muted-foreground text-[11px]">
-                                                    <p className="truncate max-w-[140px]">{item.deviceInfo || "Browser"}</p>
-                                                    <p className="font-mono text-[10px]">{item.ipAddress || "-"}</p>
                                                 </td>
                                             </tr>
                                         );

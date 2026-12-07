@@ -35,6 +35,8 @@ import {
 import toolService, { type ToolRecord } from "@/services/tool.service"
 import { toast } from "sonner"
 import { useAuth } from "@/contexts/AuthContext"
+import { hasPagePermission } from "@/utils/navigation"
+import NoAccessPage from "../NoAccessPage"
 
 // Helper to strip internal database safety prefixes for display
 const cleanToolId = (id?: string) => {
@@ -277,6 +279,16 @@ export function TrashPage() {
             setActionLoading(false)
             setDialogState(prev => ({ ...prev, isOpen: false }))
         }
+    }
+
+    const isRestricted = Boolean(
+        user &&
+        user.role !== "Admin" &&
+        !hasPagePermission(user.allowedPages, "/trash")
+    )
+
+    if (isRestricted) {
+        return <NoAccessPage />
     }
 
     return (

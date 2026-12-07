@@ -28,10 +28,6 @@ import ToolLifeExtensionModal from "@/components/dashboard/ToolLifeExtensionModa
 export function DashboardPage() {
     const navigate = useNavigate();
     const { user } = useAuth();
-    const [loading, setLoading] = useState(true);
-
-    // Executive Dashboard State
-    const [dashboardData, setDashboardData] = useState<ExecutiveDashboardData | null>(null);
 
     // Global Central Filters
     const [filters, setFilters] = useState<DashboardFilterParams>({
@@ -45,6 +41,14 @@ export function DashboardPage() {
         endDate: ""
     });
 
+    // Executive Dashboard State: Initialize from cache for 0ms instant display on page navigation
+    const [dashboardData, setDashboardData] = useState<ExecutiveDashboardData | null>(
+        () => dashboardService.getCachedStats()
+    );
+    const [loading, setLoading] = useState<boolean>(
+        () => !dashboardService.getCachedStats()
+    );
+
     // Alert / Life Extension Modal State
     const [extensionModalOpen, setExtensionModalOpen] = useState(false);
     const [selectedToolForExtension, setSelectedToolForExtension] = useState<{ id: string; dbId?: string; code?: string }>({
@@ -57,20 +61,33 @@ export function DashboardPage() {
         (!user.allowedPages || !user.allowedPages.includes("/dashboard"))
     );
 
-    const loadStats = useCallback(async (currentFilters: DashboardFilterParams) => {
+    const loadStats = useCallback(async (currentFilters: DashboardFilterParams, isBackground = false) => {
+        if (!isBackground && !dashboardService.getCachedStats(currentFilters)) {
+            setLoading(true);
+        }
         try {
             const data = await dashboardService.getDashboardStats(currentFilters);
             setDashboardData(data);
         } catch (error) {
             console.error("Failed to load dashboard metrics", error);
-            toast.error("Could not load dashboard metrics");
+            if (!dashboardService.getCachedStats(currentFilters)) {
+                toast.error("Could not load dashboard metrics");
+            }
         } finally {
             setLoading(false);
         }
     }, []);
 
     useEffect(() => {
-        loadStats(filters);
+        const cached = dashboardService.getCachedStats(filters);
+        if (cached) {
+            setDashboardData(cached);
+            setLoading(false);
+            // Silent background revalidation
+            loadStats(filters, true);
+        } else {
+            loadStats(filters, false);
+        }
     }, [filters, loadStats]);
 
     // If non-admin user has access to only 1 store or project, pre-select it
@@ -157,9 +174,6 @@ export function DashboardPage() {
                             <h1 className="text-sm sm:text-base font-bold tracking-tight text-foreground truncate">
                                 Equipment Management Center
                             </h1>
-                            <span className="text-[9px] font-extrabold px-1.5 py-0.2 rounded-full bg-primary/10 text-primary border border-primary/20 uppercase tracking-wider shrink-0">
-                                L&T Command
-                            </span>
                         </div>
                     </div>
                 </div>
@@ -191,7 +205,7 @@ export function DashboardPage() {
                 </div>
             </div>
 
-            {/* 1. Enhanced Summary Cards Grid with Fleet Allocation Bar */}
+            {/* 1. Enhanced Summary Cards Grid */}
             <div className="shrink-0">
                 <SummaryCardsGrid data={dashboardData.summaryCards} />
             </div>
