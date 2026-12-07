@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation } from "react-router-dom"
+import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation, useParams } from "react-router-dom"
 import { useAuth } from "@/contexts/AuthContext"
 
 import { SidebarLayout } from "@/layouts/SidebarLayout"
@@ -12,7 +12,6 @@ import { UserAccessPage } from "@/pages/users/UserAccessPage"
 import { StoreToolsPage } from "@/pages/stores/StoreToolsPage"
 import { ImportToolsPage } from "@/pages/stores/ImportToolsPage"
 import { QuickToolViewPage } from "@/pages/stores/QuickToolViewPage"
-import { ToolDetailsPage } from "@/pages/stores/ToolDetailsPage"
 import { SettingsPage } from "@/pages/settings/SettingsPage"
 import { SettingsFormManagementPage } from "@/pages/settings/SettingsFormManagementPage"
 import { DeliveryChallanPreviewPage } from "@/pages/challans/DeliveryChallanPreviewPage"
@@ -78,6 +77,11 @@ function AdminRoute() {
     return <Outlet />
 }
 
+function ToolDetailsRedirect() {
+    const { toolId } = useParams();
+    return <Navigate to={`/vt/${encodeURIComponent(toolId || '')}`} replace />;
+}
+
 function PublicRoute() {
     const { user, loading } = useAuth()
 
@@ -124,16 +128,18 @@ function AppRoutes() {
                         <Route path="/projects" element={<ProjectsPage />} />
                         <Route path="/projects/:projectId/stores" element={<StoresPage />} />
                         <Route path="/stores" element={<StoresPage />} />
+                        <Route path="/stores/all/tools" element={<Navigate to="/tools" replace />} />
                         <Route path="/stores/:storeId/tools" element={<StoreToolsPage />} />
                         <Route path="/stores/:storeId/tools/import" element={<ImportToolsPage />} />
-                        <Route path="/tools/scrap" element={<ScrapPage />} />
+                        <Route path="/tools" element={<StoreToolsPage />} />
+                        <Route path="/tools/scrap" element={<Navigate to="/scrap" replace />} />
                         <Route path="/scrap" element={<ScrapPage />} />
                         <Route path="/vt/:toolId" element={<QuickToolViewPage />} />
-                        <Route path="/tooldetails/:toolId" element={<ToolDetailsPage />} />
+                        <Route path="/tooldetails/:toolId" element={<ToolDetailsRedirect />} />
                         <Route path="/challans/delivery/preview" element={<DeliveryChallanPreviewPage />} />
                         <Route path="/challans/history" element={<ChallanHistoryPage />} />
                         <Route path="/challans/return/preview/:dcId" element={<ReturnChallanPreviewPage />} />
-                        
+
                         <Route path="/reports" element={<ReportsPage />} />
                         <Route path="/reports/tools" element={<ReportsPage defaultTab="tools" />} />
                         <Route path="/reports/challans" element={<ReportsPage defaultTab="challans" />} />
@@ -152,19 +158,26 @@ function AppRoutes() {
                         <Route path="/admin/approvals" element={<AdminApprovalDashboard />} />
                         <Route path="/approvals" element={<AdminApprovalDashboard />} />
 
+                        {/* Redirect legacy settings/guest-users to /users */}
+                        <Route path="/settings/guest-users" element={<Navigate to="/users" replace />} />
+
+                        {/* Settings Routes (enforced internally via allowedPages /settings or /reports) */}
+                        <Route path="/settings" element={<SettingsPage />} />
+                        <Route path="/settings/forms" element={<SettingsFormManagementPage />} />
+                        <Route path="/settings/reports" element={<ReportsPage />} />
+                        <Route path="/settings/reports/tools" element={<ReportsPage defaultTab="tools" />} />
+                        <Route path="/settings/tool-quick-view" element={<ToolViewConfigPage />} />
+                        <Route path="/settings/tool-details-view" element={<Navigate to="/settings/tool-quick-view" replace />} />
+                        <Route path="/settings/tool-view" element={<Navigate to="/settings/tool-quick-view" replace />} />
+
+                        {/* Trash Routes (enforced internally via allowedPages /trash) */}
+                        <Route path="/tools/trash" element={<Navigate to="/trash" replace />} />
+                        <Route path="/trash" element={<TrashPage />} />
+
                         {/* Admin-only Protected Routes */}
                         <Route element={<AdminRoute />}>
-                            <Route path="/tools/trash" element={<TrashPage />} />
-                            <Route path="/trash" element={<TrashPage />} />
                             <Route path="/reports/logins" element={<ReportsPage defaultTab="logins" />} />
-                            <Route path="/settings" element={<SettingsPage />} />
-                            <Route path="/settings/forms" element={<SettingsFormManagementPage />} />
-                            <Route path="/settings/reports" element={<ReportsPage />} />
-                            <Route path="/settings/reports/tools" element={<ReportsPage defaultTab="tools" />} />
                             <Route path="/settings/reports/logins" element={<ReportsPage defaultTab="logins" />} />
-                            <Route path="/settings/tool-quick-view" element={<ToolViewConfigPage mode="quick" />} />
-                            <Route path="/settings/tool-details-view" element={<ToolViewConfigPage mode="details" />} />
-                            <Route path="/settings/tool-view" element={<ToolViewConfigPage mode="details" />} />
                         </Route>
                     </Route>
                 </Route>
@@ -190,3 +203,4 @@ export function AppRouter() {
         </BrowserRouter>
     )
 }
+ 

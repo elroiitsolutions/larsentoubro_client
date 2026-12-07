@@ -5,7 +5,6 @@ import { Input } from "@/components/ui/input";
 import {
     Wrench,
     FileSpreadsheet,
-    FileCode,
     RotateCcw,
     Calendar,
     Search,
@@ -20,18 +19,18 @@ import {
     Package,
     MapPin,
     AlertTriangle,
-    Archive,
-    Clock
+    Archive
 } from "lucide-react";
 import reportService from "@/services/report.service";
 import projectService, { type ProjectRecord } from "@/services/project.service";
 import storeService, { type StoreRecord } from "@/services/store.service";
 import vendorService, { type VendorRecord } from "@/services/vendor.service";
+import { DatePickerField } from "@/components/DynamicForm/DynamicField";
 import { toast } from "sonner";
 
 export function ToolsReportPage() {
     const [loading, setLoading] = useState(false);
-    const [exporting, setExporting] = useState<"excel" | "csv" | null>(null);
+    const [exporting, setExporting] = useState<"excel" | null>(null);
 
     // Dropdown Data
     const [projects, setProjects] = useState<ProjectRecord[]>([]);
@@ -133,7 +132,7 @@ export function ToolsReportPage() {
         setPage(1);
     };
 
-    const handleExport = async (format: "excel" | "csv") => {
+    const handleExport = async (format: "excel" = "excel") => {
         try {
             setExporting(format);
             const params = {
@@ -287,17 +286,6 @@ export function ToolsReportPage() {
                                 {exporting === "excel" ? <Loader2 className="size-4 animate-spin text-emerald-600" /> : <FileSpreadsheet className="size-4 text-emerald-600" />}
                                 <span>Export Excel</span>
                             </Button>
-
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                disabled={exporting !== null || loading}
-                                onClick={() => handleExport("csv")}
-                                className="flex items-center gap-1.5 text-xs font-semibold"
-                            >
-                                {exporting === "csv" ? <Loader2 className="size-4 animate-spin text-blue-600" /> : <FileCode className="size-4 text-blue-600" />}
-                                <span>Export CSV</span>
-                            </Button>
                         </div>
                     </CardTitle>
                 </CardHeader>
@@ -371,19 +359,23 @@ export function ToolsReportPage() {
                     <div className="flex flex-wrap items-center gap-2 pt-1 border-t text-xs">
                         <Calendar className="size-3.5 text-muted-foreground" />
                         <span className="font-semibold text-muted-foreground">Date Range:</span>
-                        <Input
-                            type="date"
-                            className="h-8 w-36 text-xs"
-                            value={startDate}
-                            onChange={e => { setStartDate(e.target.value); setPage(1); }}
-                        />
-                        <span className="text-muted-foreground">to</span>
-                        <Input
-                            type="date"
-                            className="h-8 w-36 text-xs"
-                            value={endDate}
-                            onChange={e => { setEndDate(e.target.value); setPage(1); }}
-                        />
+                        <div className="w-36 sm:w-40">
+                            <DatePickerField
+                                value={startDate}
+                                onChange={val => { setStartDate(val); setPage(1); }}
+                                placeholder="Start date"
+                                className="h-8 text-xs rounded-lg"
+                            />
+                        </div>
+                        <span className="text-muted-foreground font-medium">to</span>
+                        <div className="w-36 sm:w-40">
+                            <DatePickerField
+                                value={endDate}
+                                onChange={val => { setEndDate(val); setPage(1); }}
+                                placeholder="End date"
+                                className="h-8 text-xs rounded-lg"
+                            />
+                        </div>
                     </div>
                 </CardContent>
             </Card>

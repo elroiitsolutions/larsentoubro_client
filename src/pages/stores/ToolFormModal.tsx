@@ -18,7 +18,10 @@ import {
     PlusIcon, 
     Loader2, 
     WrenchIcon, 
-    InfoIcon} from "lucide-react";
+    InfoIcon
+} from "lucide-react";
+import { DatePickerField } from "@/components/DynamicForm/DynamicField";
+import { ValidationPeriodPicker } from "@/components/tools/ValidationPeriodPicker";
 
 interface ToolFormModalProps {
     storeId: string;
@@ -65,6 +68,8 @@ export function ToolFormModal({ storeId, onSuccess, tool, triggerButton }: ToolF
     const [suppliers, setSuppliers] = useState<any[]>([]);
     const [selectedSupplierName, setSelectedSupplierName] = useState<string>("");
     const [formSchema, setFormSchema] = useState<any>(null);
+    const [dateValues, setDateValues] = useState<Record<string, string>>({});
+    const [validationValue, setValidationValue] = useState<string>("");
 
     useEffect(() => {
         if (open) {
@@ -80,8 +85,21 @@ export function ToolFormModal({ storeId, onSuccess, tool, triggerButton }: ToolF
             if (initialPurchaser) {
                 setSelectedSupplierName(initialPurchaser);
             }
+            const dates: Record<string, string> = {};
+            if (tool.dateOfSupply) dates.dateOfSupply = tool.dateOfSupply;
+            if (tool.customFields) {
+                Object.entries(tool.customFields).forEach(([k, v]) => {
+                    if (typeof v === 'string') dates[k] = v;
+                });
+            }
+            setDateValues(dates);
+            const initVal = tool.validityPeriod || tool.validation || tool.customFields?.validation || tool.customFields?.validityPeriod || "";
+            setValidationValue(initVal);
+        } else {
+            setDateValues({});
+            setValidationValue("");
         }
-    }, [tool]);
+    }, [tool, open]);
 
     const fetchProjects = async () => {
         try {
@@ -294,12 +312,46 @@ export function ToolFormModal({ storeId, onSuccess, tool, triggerButton }: ToolF
              );
         }
         
+        const fieldTypeLower = String(field.type || '').toLowerCase();
+        const isDateField = fieldTypeLower === 'date' || fieldTypeLower === 'calendar' || fieldTypeLower === 'calender';
+
+        if (isDateField) {
+            const currentVal = dateValues[field.name] !== undefined ? dateValues[field.name] : (defaultValue || "");
+            return (
+                <HorizontalField key={field.id} label={field.label} required={isRequired} hint={field.helperText}>
+                    <DatePickerField
+                        id={`picker_${field.name}`}
+                        value={currentVal}
+                        onChange={(newDate) => {
+                            setDateValues(prev => ({ ...prev, [field.name]: newDate }));
+                        }}
+                        placeholder={field.placeholder || "Select date"}
+                    />
+                    <input type="hidden" name={field.name} value={currentVal} />
+                </HorizontalField>
+            );
+        }
+
+        const isValidationField = field.name === 'validityPeriod' || field.name === 'validation' || (field.label && field.label.toLowerCase() === 'validation');
+        if (isValidationField) {
+            return (
+                <HorizontalField key={field.id} label={field.label || "Validation Period"} required={isRequired} hint={field.helperText}>
+                    <ValidationPeriodPicker
+                        value={validationValue !== undefined && validationValue !== "" ? validationValue : (defaultValue || "")}
+                        onChange={(val) => setValidationValue(val)}
+                        clearLabel="Select Unit (Month / Year)"
+                    />
+                    <input type="hidden" name={field.name} value={validationValue} />
+                </HorizontalField>
+            );
+        }
+
         return (
             <HorizontalField key={field.id} label={field.label} required={isRequired} hint={field.helperText}>
                 <Input 
                     id={field.name} 
                     name={field.name} 
-                    type={field.type === 'date' ? 'date' : field.type === 'number' ? 'number' : 'text'}
+                    type={field.type === 'number' ? 'number' : 'text'}
                     defaultValue={defaultValue || ""} 
                     placeholder={field.placeholder || ""} 
                     required={isRequired} 
@@ -340,8 +392,8 @@ export function ToolFormModal({ storeId, onSuccess, tool, triggerButton }: ToolF
         <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger render={
                 triggerButton ? triggerButton : (
-                    <Button className="gap-2 rounded-xl shadow-md cursor-pointer" size="lg">
-                        <PlusIcon className="size-4" />
+                    <Button className="gap-1.5 rounded-lg shadow-xs cursor-pointer h-7.5 px-3 text-[11px] font-semibold" size="sm">
+                        <PlusIcon className="size-3.5" />
                         Add Tool
                     </Button>
                 )

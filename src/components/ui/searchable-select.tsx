@@ -91,13 +91,13 @@ export function SearchableSelect({
 
       <PopoverPrimitive.Portal>
         <PopoverPrimitive.Positioner
-          className="isolate z-50 outline-none"
+          className="isolate z-[200] outline-none"
           align="start"
           side="bottom"
           sideOffset={4}
         >
           <PopoverPrimitive.Popup
-            className="z-50 max-h-80 w-(--anchor-width) min-w-48 origin-(--transform-origin) overflow-hidden rounded-xl border border-border/80 bg-popover/95 backdrop-blur-xl text-popover-foreground shadow-xl ring-1 ring-foreground/5 duration-100 outline-none data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 flex flex-col"
+            className="z-[200] max-h-80 w-(--anchor-width) min-w-48 origin-(--transform-origin) overflow-hidden rounded-xl border border-border/80 bg-popover/95 backdrop-blur-xl text-popover-foreground shadow-xl ring-1 ring-foreground/5 duration-100 outline-none data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 flex flex-col"
           >
             {/* Top Search Input */}
             <div className="flex items-center border-b border-border/60 px-3 py-2 gap-2 bg-muted/30">

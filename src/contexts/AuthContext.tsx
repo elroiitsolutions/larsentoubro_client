@@ -45,9 +45,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 const u = res.data
                 const isGuestRole = u.role === 'Guest'
                 const isVendorRole = u.role === 'Vendor' || Boolean(u.isVendor)
-                const pages = Array.isArray(u.allowedPages)
+                const rawPages = Array.isArray(u.allowedPages)
                     ? u.allowedPages
-                    : (isGuestRole ? ["/qr-scanner"] : (isVendorRole ? ["/projects", "/stores", "/tools"] : ["/dashboard", "/projects", "/stores"]))
+                    : (isGuestRole ? ["/qr-scanner"] : (isVendorRole ? ["/qr-scanner", "/projects", "/stores", "/tools"] : ["/qr-scanner", "/dashboard", "/projects", "/stores"]))
+                const pages = rawPages.includes("/qr-scanner") ? rawPages : ["/qr-scanner", ...rawPages]
 
                 localStorage.setItem("allowedPages", JSON.stringify(pages))
 
@@ -88,10 +89,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             try {
                 initialAllowed = savedAllowedPages
                     ? JSON.parse(savedAllowedPages)
-                    : (isGuestRole ? ["/qr-scanner"] : (isVendorRole ? ["/projects", "/stores", "/tools"] : ["/dashboard", "/projects", "/stores"]))
+                    : (isGuestRole ? ["/qr-scanner"] : (isVendorRole ? ["/qr-scanner", "/projects", "/stores", "/tools"] : ["/qr-scanner", "/dashboard", "/projects", "/stores"]))
             } catch {
-                initialAllowed = isGuestRole ? ["/qr-scanner"] : (isVendorRole ? ["/projects", "/stores", "/tools"] : ["/dashboard", "/projects", "/stores"])
+                initialAllowed = isGuestRole ? ["/qr-scanner"] : (isVendorRole ? ["/qr-scanner", "/projects", "/stores", "/tools"] : ["/qr-scanner", "/dashboard", "/projects", "/stores"])
             }
+            if (!initialAllowed.includes("/qr-scanner")) initialAllowed.unshift("/qr-scanner")
 
             setUser({
                 name: username,
@@ -121,9 +123,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const isGuestRole = userData.role === 'Guest'
         const isVendorRole = userData.role === 'Vendor' || Boolean(userData.isVendor)
         const userIdVal = userData.user_id || userData.vendorCode || userData._id || userData.id
-        const userAllowedPages = Array.isArray(userData.allowedPages)
+        const rawAllowedPages = Array.isArray(userData.allowedPages)
             ? userData.allowedPages
-            : (isGuestRole ? ["/qr-scanner"] : (isVendorRole ? ["/projects", "/stores", "/tools"] : ["/dashboard", "/projects", "/stores"]))
+            : (isGuestRole ? ["/qr-scanner"] : (isVendorRole ? ["/qr-scanner", "/projects", "/stores", "/tools"] : ["/qr-scanner", "/dashboard", "/projects", "/stores"]))
+        const userAllowedPages = rawAllowedPages.includes("/qr-scanner") ? rawAllowedPages : ["/qr-scanner", ...rawAllowedPages]
 
         setCookie("token", jwtToken, 7)
         localStorage.setItem("token", jwtToken)

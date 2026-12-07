@@ -21,7 +21,6 @@ import {
   FolderOpenIcon,
   UsersIcon,
   Settings2Icon,
-  ShieldCheck,
   Trash2Icon,
   ArchiveIcon,
   Building2,
@@ -31,7 +30,7 @@ import {
 
 import logoUrl from "@/assets/logo.png"
 
-import { getDefaultAllowedPath } from "@/utils/navigation"
+import { getDefaultAllowedPath, hasPagePermission } from "@/utils/navigation"
 
 const data = {
   user: {
@@ -70,7 +69,7 @@ const data = {
     },
     {
       title: "Scrap",
-      url: "/tools/scrap",
+      url: "/scrap",
       icon: <ArchiveIcon />,
       isActive: false,
       items: [],
@@ -84,7 +83,7 @@ const data = {
     },
     {
       title: "Trash",
-      url: "/tools/trash",
+      url: "/trash",
       icon: <Trash2Icon />,
       isActive: false,
       items: [],
@@ -96,14 +95,7 @@ const data = {
       isActive: false,
       items: [],
     },
-    {
-      title: "Login Approvals",
-      url: "/admin/approvals",
-      icon: <ShieldCheck />,
-      isActive: false,
-      items: [],
-    },
-    // {
+        // {
     //   title: "Reports & Audit",
     //   url: "/reports",
     //   icon: <BarChart3 />,
@@ -148,27 +140,24 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       return data.navMain.filter((item) => item.url === "/stores" || item.url === "/qr-scanner")
     }
     const adminOnlyUrls = [
-      "/tools/trash",
       "/reports/logins",
-      "/settings"
     ];
     const allowed = user?.allowedPages || [];
     return data.navMain
       .filter((item) => {
         if (adminOnlyUrls.includes(item.url)) return false;
         if (item.url === "/users") {
-          return Boolean(user?.canCreateUser);
-        }
-        if (item.url === "/admin/approvals") {
-          return user?.role === "Admin" || user?.role === "User" || Boolean(user?.canCreateUser);
+          return Boolean(user?.canCreateUser || hasPagePermission(allowed, "/users"));
         }
         if (item.url === "/qr-scanner") return true;
-        if (item.url === "/dashboard") return allowed.includes("/dashboard");
-        if (item.url === "/projects") return allowed.includes("/projects");
-        if (item.url === "/stores") return allowed.includes("/stores");
-        if (item.url === "/profiles") return allowed.includes("/profiles");
-        if (item.url === "/challans/history") return allowed.includes("/stores") || allowed.includes("/tools") || allowed.includes("/challans");
-        if (item.url === "/tools/scrap") return allowed.includes("/stores") || allowed.includes("/tools") || allowed.includes("/scrap");
+        if (item.url === "/dashboard") return hasPagePermission(allowed, "/dashboard");
+        if (item.url === "/projects") return hasPagePermission(allowed, "/projects");
+        if (item.url === "/stores") return hasPagePermission(allowed, "/stores");
+        if (item.url === "/profiles") return hasPagePermission(allowed, "/profiles");
+        if (item.url === "/trash" || item.url === "/tools/trash") return hasPagePermission(allowed, "/trash");
+        if (item.url === "/challans/history") return hasPagePermission(allowed, "/challans");
+        if (item.url === "/scrap" || item.url === "/tools/scrap") return hasPagePermission(allowed, "/scrap");
+        if (item.url === "/settings") return hasPagePermission(allowed, "/settings");
         return true;
       })
       .map((item) => {

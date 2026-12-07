@@ -24,13 +24,13 @@ import {
     Clock,
     XCircle,
     UserCheck,
-    Monitor,
     ShieldAlert,
     ChevronLeft,
     ChevronRight,
     Users
 } from "lucide-react"
 import reportService, { type LoginLogItem } from "@/services/report.service"
+import { DatePickerField } from "@/components/DynamicForm/DynamicField"
 import { toast } from "sonner"
 
 export function LoginReportPage() {
@@ -92,7 +92,7 @@ export function LoginReportPage() {
         fetchReport()
     }, [fetchReport])
 
-    const handleExport = async (format: "excel" | "csv") => {
+    const handleExport = async (format: "excel" = "excel") => {
         setExporting(true)
         try {
             const params: Record<string, any> = {
@@ -151,16 +151,6 @@ export function LoginReportPage() {
                     >
                         <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} />
                         Refresh
-                    </Button>
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleExport("csv")}
-                        disabled={exporting}
-                        className="rounded-xl h-9 gap-1.5 font-semibold text-xs cursor-pointer border-border"
-                    >
-                        <Download className="size-3.5" />
-                        CSV Export
                     </Button>
                     <Button
                         size="sm"
@@ -292,11 +282,10 @@ export function LoginReportPage() {
 
                     {/* Start Date */}
                     <div>
-                        <Input
-                            type="date"
+                        <DatePickerField
                             value={startDate}
-                            onChange={(e) => {
-                                setStartDate(e.target.value)
+                            onChange={(val) => {
+                                setStartDate(val)
                                 setPage(1)
                             }}
                             className="h-9 rounded-xl bg-background border-border/70 text-xs"
@@ -306,11 +295,10 @@ export function LoginReportPage() {
 
                     {/* End Date */}
                     <div>
-                        <Input
-                            type="date"
+                        <DatePickerField
                             value={endDate}
-                            onChange={(e) => {
-                                setEndDate(e.target.value)
+                            onChange={(val) => {
+                                setEndDate(val)
                                 setPage(1)
                             }}
                             className="h-9 rounded-xl bg-background border-border/70 text-xs"
@@ -329,7 +317,7 @@ export function LoginReportPage() {
                             Authentication Audit Trail ({stats.total} Records)
                         </CardTitle>
                         <CardDescription className="text-xs mt-0.5">
-                            Real-time login events, timestamps, approver decisions, and device details.
+                            Real-time login events, timestamps, and approver decisions.
                         </CardDescription>
                     </div>
                 </CardHeader>
@@ -359,8 +347,6 @@ export function LoginReportPage() {
                                         <th className="text-left px-5 py-3.5">Status</th>
                                         <th className="text-left px-5 py-3.5">Approval / Action</th>
                                         <th className="text-left px-5 py-3.5">Session Duration</th>
-                                        <th className="text-left px-5 py-3.5">Device & Browser</th>
-                                        <th className="text-right px-5 py-3.5">IP Address</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -483,19 +469,6 @@ export function LoginReportPage() {
                                                     ) : (
                                                         <span className="text-muted-foreground">-</span>
                                                     )}
-                                                </td>
-
-                                                {/* Device / Browser */}
-                                                <td className="px-5 py-3.5">
-                                                    <span className="inline-flex items-center gap-1.5 text-muted-foreground text-[11px]">
-                                                        <Monitor className="size-3.5 text-primary/60 shrink-0" />
-                                                        <span className="truncate max-w-[160px]">{log.deviceInfo || "Desktop Browser"}</span>
-                                                    </span>
-                                                </td>
-
-                                                {/* IP Address */}
-                                                <td className="px-5 py-3.5 text-right font-mono text-[11px] text-muted-foreground">
-                                                    {log.ipAddress || "-"}
                                                 </td>
                                             </tr>
                                         )
