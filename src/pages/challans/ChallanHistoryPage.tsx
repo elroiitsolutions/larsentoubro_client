@@ -15,8 +15,16 @@ import {
     Loader2,
     Calendar,
     Building2,
-    RefreshCw
+    RefreshCw,
+    ChevronDown,
+    Check
 } from "lucide-react";
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import challanService, { type ChallanRecord } from "@/services/challan.service";
 import vendorService from "@/services/vendor.service";
 import profileService from "@/services/profile.service";
@@ -33,6 +41,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { hasPagePermission } from "@/utils/navigation";
 import NoAccessPage from "../NoAccessPage";
 import { toast } from "sonner";
+
+const PAGE_SIZE_OPTIONS = [15, 30, 50, 70, 100];
 
 export function ChallanHistoryPage() {
     const { user } = useAuth();
@@ -62,7 +72,7 @@ export function ChallanHistoryPage() {
 
     // Pagination
     const [page, setPage] = useState(1);
-    const [limit] = useState(15);
+    const [limit, setLimit] = useState(15);
     const [total, setTotal] = useState(0);
     const [totalPages, setTotalPages] = useState(1);
 
@@ -175,7 +185,7 @@ export function ChallanHistoryPage() {
 
     useEffect(() => {
         fetchChallans();
-    }, [page, debouncedSearch, vendor, status, challanType, startDate, endDate]);
+    }, [page, limit, debouncedSearch, vendor, status, challanType, startDate, endDate]);
 
     const resetFilters = () => {
         setSearch("");
@@ -462,16 +472,61 @@ export function ChallanHistoryPage() {
                         </div>
                     </div>
 
-                    {(search || vendor !== "All" || status !== "All" || challanType !== "All" || startDate || endDate) && (
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={resetFilters}
-                            className="h-6 px-2 text-[10px] font-medium text-muted-foreground hover:text-foreground cursor-pointer"
-                        >
-                            <RotateCcw className="size-2.5 mr-1" /> Reset filters
-                        </Button>
-                    )}
+                    <div className="flex items-center gap-2.5 ml-auto">
+                        {(search || vendor !== "All" || status !== "All" || challanType !== "All" || startDate || endDate) && (
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={resetFilters}
+                                className="h-7 px-2 text-[11px] font-medium text-muted-foreground hover:text-foreground cursor-pointer"
+                            >
+                                <RotateCcw className="size-3 mr-1" /> Reset filters
+                            </Button>
+                        )}
+
+                        <div className="flex items-center gap-2 shrink-0">
+                            <span className="text-xs text-muted-foreground font-medium whitespace-nowrap hidden sm:inline">
+                                Rows per page
+                            </span>
+                            <DropdownMenu>
+                                <DropdownMenuTrigger
+                                    render={
+                                        <button
+                                            type="button"
+                                            className="h-8 px-3 rounded-xl border border-border/80 bg-background/50 hover:bg-background text-foreground text-xs font-bold flex items-center justify-between gap-1.5 transition-all cursor-pointer shadow-sm focus:outline-none focus:ring-1 focus:ring-primary shrink-0"
+                                            title="Rows per page"
+                                        />
+                                    }
+                                >
+                                    <span className="sm:hidden text-muted-foreground font-normal text-xs mr-0.5">Rows:</span>
+                                    <span>{limit}</span>
+                                    <ChevronDown className="size-3.5 text-muted-foreground stroke-[2.2]" />
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="w-28 min-w-[7rem] p-1 rounded-xl shadow-lg border border-border bg-popover z-50">
+                                    {PAGE_SIZE_OPTIONS.map((size) => {
+                                        const isSelected = limit === size;
+                                        return (
+                                            <DropdownMenuItem
+                                                key={size}
+                                                onClick={() => {
+                                                    setLimit(size);
+                                                    setPage(1);
+                                                }}
+                                                className={`flex items-center justify-between px-3 py-1.5 text-xs font-medium rounded-lg cursor-pointer transition-colors ${
+                                                    isSelected
+                                                        ? "bg-muted/80 text-foreground font-bold"
+                                                        : "text-foreground/80 hover:bg-muted hover:text-foreground"
+                                                }`}
+                                            >
+                                                <span>{size}</span>
+                                                {isSelected && <Check className="size-3.5 text-foreground/80 stroke-[2.5]" />}
+                                            </DropdownMenuItem>
+                                        );
+                                    })}
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                        </div>
+                    </div>
                 </div>
             </Card>
 
@@ -707,7 +762,7 @@ export function ChallanHistoryPage() {
             {/* Pagination Footer */}
             <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span>
-                    Showing {(page - 1) * limit + 1} to {Math.min(page * limit, total)} of {total} records
+                    Showing {total === 0 ? 0 : (page - 1) * limit + 1} to {Math.min(page * limit, total)} of {total} records
                 </span>
                 <div className="flex items-center gap-2">
                     <Button
