@@ -488,20 +488,21 @@ export function ChallanHistoryPage() {
                                 <th className="px-3 py-2">Date</th>
                                 <th className="px-2.5 py-2 text-center">Items</th>
                                 <th className="px-3 py-2 text-center">Status</th>
+                                <th className="px-3 py-2">Created By</th>
                                 <th className="px-3 py-2 text-right">Actions</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-border/50">
                             {loading ? (
                                 <tr>
-                                    <td colSpan={8} className="px-4 py-12 text-center text-muted-foreground">
+                                    <td colSpan={9} className="px-4 py-12 text-center text-muted-foreground">
                                         <Loader2 className="size-5 animate-spin mx-auto mb-2 text-primary" />
                                         <span>Loading challan records...</span>
                                     </td>
                                 </tr>
                             ) : challans.length === 0 ? (
                                 <tr>
-                                    <td colSpan={8} className="px-4 py-16 text-center">
+                                    <td colSpan={9} className="px-4 py-16 text-center">
                                         <FileText className="size-8 text-muted-foreground/40 mx-auto mb-2" />
                                         <h3 className="font-semibold text-sm text-foreground">No challan records found</h3>
                                         <p className="text-[11px] text-muted-foreground mt-0.5">
@@ -615,6 +616,29 @@ export function ChallanHistoryPage() {
                                                         <span className={getChallanStatusBadgeClass(displayStatus)}>
                                                             {displayStatus}
                                                         </span>
+                                                    );
+                                                })()}
+                                            </td>
+                                            <td className="px-3 py-2 max-w-[170px]">
+                                                {(() => {
+                                                    const creatorName = challan.createdBy?.name || "L&T Admin";
+                                                    const rawRole = challan.createdBy?.role || (creatorName.toLowerCase().includes("admin") ? "Admin" : "User");
+                                                    const isAdminCreator = rawRole.toLowerCase() === "admin";
+                                                    return (
+                                                        <div className="space-y-0.5 min-w-0">
+                                                            <div className="font-semibold text-foreground truncate text-xs" title={creatorName}>
+                                                                {creatorName}
+                                                            </div>
+                                                            <span
+                                                                className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[9.5px] font-bold border ${
+                                                                    isAdminCreator
+                                                                        ? "bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border-indigo-500/25"
+                                                                        : "bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/25"
+                                                                }`}
+                                                            >
+                                                                {rawRole}
+                                                            </span>
+                                                        </div>
                                                     );
                                                 })()}
                                             </td>
