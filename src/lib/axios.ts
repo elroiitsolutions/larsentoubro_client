@@ -2,10 +2,26 @@ import axios from "axios";
 import { getCookie, eraseCookie } from "@/lib/cookie";
 
 /**
+ * Normalizes VITE_API_BASE_URL by stripping trailing slashes and any trailing `/api`
+ * suffix, because all service endpoints already start with `/api/...`.
+ */
+function normalizeApiBaseUrl(rawUrl?: string): string {
+    if (!rawUrl || typeof rawUrl !== "string") return "";
+    return rawUrl.trim().replace(/\/+$/, "").replace(/\/api$/i, "");
+}
+
+export const API_BASE_URL = normalizeApiBaseUrl(import.meta.env.VITE_API_BASE_URL);
+
+export function buildApiUrl(path: string): string {
+    const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+    return `${API_BASE_URL}${normalizedPath}`;
+}
+
+/**
  * Centralized Axios instance configuration.
  */
 const api = axios.create({
-    baseURL: import.meta.env.VITE_API_BASE_URL,
+    baseURL: API_BASE_URL,
     timeout: 30000,
     headers: {
         "Content-Type": "application/json",
@@ -62,5 +78,33 @@ api.interceptors.response.use(
         return Promise.reject(error);
     }
 );
+
+/**
+ * Fetches an authenticated file endpoint as a Blob using the Authorization Bearer header
+ * and opens or downloads it in the browser without exposing tokens in URL query parameters.
+ */
+export async function openAuthenticatedFile(
+    url: string,
+    options: { download?: boolean; filename?: string } = {}
+): Promise<void> {
+    const response = await api.get(url, { responseType: "blob" });
+    const blob = new Blob([response.data], {
+        type: response.headers["content-type"] || "application/octet-stream",
+    });
+    const objectUrl = URL.createObjectURL(blob);
+
+    if (options.download) {
+        const link = document.createElement("a");
+        link.href = objectUrl;
+        link.download = options.filename || "document";
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    } else {
+        window.open(objectUrl, "_blank", "noopener,noreferrer");
+    }
+
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+}
 
 export default api;
