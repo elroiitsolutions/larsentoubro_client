@@ -2,7 +2,6 @@ import {
     Card,
     CardContent,
     CardHeader,
-    CardTitle,
 } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -300,23 +299,6 @@ export function StoresPage() {
 
     return (
         <div className="w-full flex flex-col space-y-3 pt-1 pb-4 animate-in fade-in duration-300">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-1.5 border-b border-border/40">
-                <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="p-1.5 rounded-lg bg-gradient-to-tr from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-500/20 shrink-0">
-                        <StoreIcon className="size-4" />
-                    </div>
-                    <div className="min-w-0">
-                        <h1 className="text-base sm:text-lg font-bold tracking-tight text-foreground truncate">Stores</h1>
-                    </div>
-                </div>
-                {(!user || user.role === "Admin") && (
-                    <Button className="gap-1.5 rounded-lg h-7.5 px-2.5 text-[11px] font-semibold shadow-xs cursor-pointer" size="sm" onClick={() => { setEditingStore(null); setIsFormOpen(true); }}>
-                        <PlusIcon className="size-3.5" />
-                        Add Store
-                    </Button>
-                )}
-            </div>
-
             <DynamicFormSheet
                 isOpen={isFormOpen}
                 onClose={() => setIsFormOpen(false)}
@@ -334,14 +316,8 @@ export function StoresPage() {
 
             {/* Table card */}
             <Card className="rounded-xl border border-border/60 bg-card/60 backdrop-blur-md shadow-xs overflow-hidden flex flex-col">
-                <CardHeader className="flex flex-row items-center gap-3 border-b border-border/50 bg-muted/20 px-4 py-2.5">
-                    <div className="flex-1">
-                        <CardTitle className="flex items-center gap-1.5 text-xs sm:text-sm font-bold">
-                            <StoreIcon className="size-4 text-primary" />
-                            Store Locations
-                        </CardTitle>
-                    </div>
-                    <div className="relative w-56">
+                <CardHeader className="flex flex-row items-center justify-between gap-3 border-b border-border/50 bg-muted/20 px-4 py-2.5">
+                    <div className="relative w-full max-w-xs">
                         <SearchIcon className="absolute left-2.5 top-2 size-3.5 text-muted-foreground" />
                         <Input
                             value={searchQuery}
@@ -350,6 +326,12 @@ export function StoresPage() {
                             className="pl-8 h-7.5 text-xs rounded-lg border-border/50 bg-background/50 focus-visible:ring-primary/30"
                         />
                     </div>
+                    {(!user || user.role === "Admin") && (
+                        <Button className="gap-1.5 rounded-lg h-7.5 px-2.5 text-[11px] font-semibold shadow-xs cursor-pointer shrink-0" size="sm" onClick={() => { setEditingStore(null); setIsFormOpen(true); }}>
+                            <PlusIcon className="size-3.5" />
+                            Add Store
+                        </Button>
+                    )}
                 </CardHeader>
                 <CardContent className="p-0">
                     {loading ? (
