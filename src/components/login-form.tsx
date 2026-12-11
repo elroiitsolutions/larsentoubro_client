@@ -41,7 +41,7 @@ export function LoginForm({
 
   // Steps: 'email' (Staff Step 1) | 'otp' (Staff Step 2) | 'guest-phone' (Guest Step 1) | 'guest-otp' (Guest Step 2)
   const [step, setStep] = React.useState<"email" | "otp" | "guest-phone" | "guest-otp">("email")
-  const [email, setEmail] = React.useState("lntqr@gmail.com")
+  const [email, setEmail] = React.useState("")
   const [phone, setPhone] = React.useState("")
   const [otp, setOtp] = React.useState("")
   const [error, setError] = React.useState<string | null>(null)

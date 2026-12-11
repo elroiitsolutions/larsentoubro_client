@@ -23,6 +23,7 @@ export function buildApiUrl(path: string): string {
 const api = axios.create({
     baseURL: API_BASE_URL,
     timeout: 30000,
+    withCredentials: true,
     headers: {
         "Content-Type": "application/json",
     },
@@ -60,7 +61,9 @@ api.interceptors.response.use(
         if (status === 401) {
             localStorage.removeItem("token");
             eraseCookie("token");
-            // TODO: Redirect user to login page when 401 occurs
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new Event("lt:unauthorized"));
+            }
         }
 
         // Log unexpected API errors in development mode only
