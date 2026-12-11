@@ -82,21 +82,44 @@ api.interceptors.response.use(
     }
 );
 
+const SAFE_INLINE_MIME_MAP: Record<string, string> = {
+    "application/pdf": "application/pdf",
+    "image/jpeg": "image/jpeg",
+    "image/jpg": "image/jpeg",
+    "image/png": "image/png",
+    "image/gif": "image/gif",
+    "image/webp": "image/webp",
+};
+
 /**
  * Fetches an authenticated file endpoint as a Blob using the Authorization Bearer header
- * and opens or downloads it in the browser without exposing tokens in URL query parameters.
+ * and opens or downloads it safely without exposing tokens in URL query parameters or trusting active MIME types.
  */
 export async function openAuthenticatedFile(
     url: string,
     options: { download?: boolean; filename?: string } = {}
 ): Promise<void> {
-    const response = await api.get(url, { responseType: "blob" });
+    const trimmedUrl = String(url || "").trim();
+    const isRelativeApiPath = trimmedUrl.startsWith("/") && !trimmedUrl.startsWith("//");
+    const isConfiguredApiUrl = Boolean(API_BASE_URL) && trimmedUrl.startsWith(`${API_BASE_URL}/`);
+    if (!isRelativeApiPath && !isConfiguredApiUrl) {
+        throw new Error("Blocked untrusted file URL.");
+    }
+
+    const response = await api.get<Blob>(trimmedUrl, { responseType: "blob" });
+    const rawMime = String(response.headers?.["content-type"] || "")
+        .split(";")[0]
+        .trim()
+        .toLowerCase();
+    const safeInlineMime = SAFE_INLINE_MIME_MAP[rawMime] || null;
+    const forceDownload = Boolean(options.download) || !safeInlineMime;
+
     const blob = new Blob([response.data], {
-        type: response.headers["content-type"] || "application/octet-stream",
+        type: !options.download && safeInlineMime ? safeInlineMime : "application/octet-stream",
     });
     const objectUrl = URL.createObjectURL(blob);
 
-    if (options.download) {
+    if (forceDownload) {
         const link = document.createElement("a");
         link.href = objectUrl;
         link.download = options.filename || "document";
