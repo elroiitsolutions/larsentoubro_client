@@ -239,7 +239,7 @@ export const toolService = {
     getDeletedTools: async (queryParams?: Record<string, string>): Promise<ToolListResponse> => {
         const query = new URLSearchParams(queryParams || {});
         const url = `/api/tools/trash?${query.toString()}`;
-        const response = await api.get<ToolListResponse>(url);
+        const response = await api.get<ToolListResponse>(url, { timeout: 60000 });
         return response.data;
     },
 
@@ -257,7 +257,7 @@ export const toolService = {
      */
     bulkRestoreTools: async (toolIds: string[]): Promise<{ success: boolean; message?: string; data?: any }> => {
         const url = `/api/tools/bulk-restore`;
-        const response = await api.post<{ success: boolean; message?: string; data?: any }>(url, { toolIds });
+        const response = await api.post<{ success: boolean; message?: string; data?: any }>(url, { toolIds }, { timeout: 120000 });
         return response.data;
     },
 
@@ -275,7 +275,7 @@ export const toolService = {
      */
     bulkPermanentDeleteTools: async (toolIds: string[]): Promise<{ success: boolean; message?: string; data?: any }> => {
         const url = `/api/tools/bulk-permanent-delete`;
-        const response = await api.post<{ success: boolean; message?: string; data?: any }>(url, { toolIds });
+        const response = await api.post<{ success: boolean; message?: string; data?: any }>(url, { toolIds }, { timeout: 120000 });
         return response.data;
     },
 

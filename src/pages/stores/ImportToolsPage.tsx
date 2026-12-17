@@ -1,10 +1,9 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import toolService from "@/services/tool.service";
-import { buildApiUrl } from "@/lib/axios";
 import { toast } from "sonner";
-import { 
-    FileUp, FileDown, Loader2, UploadCloud, AlertCircle, 
+import {
+    FileUp, FileDown, Loader2, UploadCloud, AlertCircle,
     CheckCircle2, ArrowRight, RefreshCw, ChevronLeft, ChevronRight
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -103,7 +102,7 @@ export function ImportToolsPage() {
     const handleDrop = (e: React.DragEvent) => {
         e.preventDefault(); setIsDragging(false);
         const f = e.dataTransfer.files?.[0];
-        if (f && (f.name.match(/\.(xlsx|xls|csv)$/i) || ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","application/vnd.ms-excel","text/csv"].includes(f.type))) {
+        if (f && (f.name.match(/\.(xlsx|xls|csv)$/i) || ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.ms-excel", "text/csv"].includes(f.type))) {
             setFile(f);
         } else { toast.error("Please upload a valid Excel or CSV file."); }
     };
@@ -136,14 +135,13 @@ export function ImportToolsPage() {
             if (data.success) {
                 setProgress({ percentage: 0, processedCount: 0, successCount: 0, failedCount: 0, totalToProcess: data.data.totalToProcess, failedRows: [] });
                 setStep('processing');
-                // Connect SSE using HttpOnly session cookie (avoids leaking JWT in URL query string)
+                // Connect SSE
+                const baseUrl = import.meta.env.VITE_API_BASE_URL || '';
+                const token = localStorage.getItem('token') || '';
                 if (eventSourceRef.current) {
                     eventSourceRef.current.close();
                 }
-                const es = new EventSource(
-                    buildApiUrl(`/api/stores/${encodeURIComponent(storeId)}/tools/bulk-import/jobs/${encodeURIComponent(jobId)}/progress`),
-                    { withCredentials: true }
-                );
+                const es = new EventSource(`${baseUrl}/api/stores/${storeId}/tools/bulk-import/jobs/${jobId}/progress?token=${token}`);
                 eventSourceRef.current = es;
 
                 es.onmessage = (event) => {
@@ -164,10 +162,10 @@ export function ImportToolsPage() {
                             setResult({ successCount: msg.progress?.successCount || 0, failedCount: msg.progress?.failedCount || 0, failedRows: msg.progress?.failedRows || [] });
                             setStep('result');
                         }
-                    } catch {}
+                    } catch { }
                 };
-                es.onerror = () => { 
-                    es.close(); 
+                es.onerror = () => {
+                    es.close();
                     eventSourceRef.current = null;
                 };
             } else { toast.error(data.message || "Failed to start import"); }
@@ -355,18 +353,18 @@ export function ImportToolsPage() {
 
                                     {/* Progress Bar */}
                                     <div className="h-2.5 bg-muted rounded-full overflow-hidden shadow-inner">
-                                        <div 
-                                            className="h-full bg-gradient-to-r from-primary to-emerald-500 rounded-full transition-all duration-500 ease-out" 
-                                            style={{ width: `${progress.percentage}%` }} 
+                                        <div
+                                            className="h-full bg-gradient-to-r from-primary to-emerald-500 rounded-full transition-all duration-500 ease-out"
+                                            style={{ width: `${progress.percentage}%` }}
                                         />
                                     </div>
                                 </div>
 
                                 {/* Active Live QR Code Grid */}
                                 {jobId && storeId && (
-                                    <BulkQrCodeGrid 
-                                        storeId={storeId} 
-                                        jobId={jobId} 
+                                    <BulkQrCodeGrid
+                                        storeId={storeId}
+                                        jobId={jobId}
                                         isLiveProcessing={true}
                                         liveSuccessCount={progress.successCount}
                                     />
@@ -374,8 +372,8 @@ export function ImportToolsPage() {
                             </div>
                         )}
                         <div className="p-4 border-t bg-muted/20 flex justify-end gap-3 shrink-0 mt-auto">
-                            <Button 
-                                variant="outline" 
+                            <Button
+                                variant="outline"
                                 onClick={() => navigate(`/stores/${storeId}/tools`, { state: { breadcrumbs: parentBreadcrumbs } })}
                                 className="text-xs"
                             >

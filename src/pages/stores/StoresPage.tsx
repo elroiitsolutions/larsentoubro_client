@@ -56,7 +56,7 @@ export function StoresPage() {
 
         // Check manager aliases
         if (name === "manager" || name === "managerName" || label.includes("manager")) {
-            return store.managerName || store.manager || store[name] || "Unassigned";
+            return store.manager || store.managerName || store[name] || "Unassigned";
         }
 
         // Check location aliases
@@ -303,6 +303,8 @@ export function StoresPage() {
                 isOpen={isFormOpen}
                 onClose={() => setIsFormOpen(false)}
                 formSlug="create-store"
+                title={editingStore ? "Edit Store" : undefined}
+                description={editingStore ? "Update store details, location, and manager information." : undefined}
                 submitEndpoint={editingStore ? `/stores/${editingStore._id}` : "/stores"}
                 submitMethod={editingStore ? "PUT" : "POST"}
                 onSubmitSuccess={() => {

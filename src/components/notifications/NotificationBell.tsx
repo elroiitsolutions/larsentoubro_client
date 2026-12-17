@@ -23,6 +23,7 @@ import toolService, {
     type ExpiringToolNotificationRecord
 } from "@/services/tool.service"
 import { useAuth } from "@/contexts/AuthContext"
+import { hasPagePermission } from "@/utils/navigation"
 
 export function NotificationBell() {
     const navigate = useNavigate()
@@ -52,7 +53,9 @@ export function NotificationBell() {
     const bellButtonRef = useRef<HTMLButtonElement>(null)
 
     // Check if user has permission to manage guests
-    const canManageGuests = user?.role === "Admin" || Boolean(user?.canCreateUser)
+    const canManageGuests =
+        user?.role === "Admin" ||
+        (user?.role !== "Subuser" && (Boolean(user?.canCreateUser) || hasPagePermission(user?.allowedPages, "/users")))
 
     // Load all notifications (Tools + Guests)
     const loadAllNotifications = useCallback(async (showSpinner = false) => {

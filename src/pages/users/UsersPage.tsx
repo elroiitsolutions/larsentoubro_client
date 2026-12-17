@@ -80,7 +80,12 @@ export function UsersPage() {
     const extendGuestIdParam = searchParams.get("extendGuestId")
 
     const isAdmin = currentUser?.role === "Admin"
-    const canManageSubusers = Boolean(isAdmin || currentUser?.canCreateUser)
+    const hasUsersPagePerm = hasPagePermission(currentUser?.allowedPages, "/users")
+    const canManageSubusers = Boolean(
+        isAdmin ||
+        (currentUser?.role !== "Subuser" && (currentUser?.canCreateUser || hasUsersPagePerm))
+    )
+    const canViewSubusers = canManageSubusers
 
     // Helper to format Date for <input type="date" />
     const toInputDateFormat = (date: Date | string) => {
@@ -120,8 +125,12 @@ export function UsersPage() {
     })
 
     React.useEffect(() => {
+        if (!isAdmin && activeTab === "internal") {
+            setActiveTab("subusers")
+            return
+        }
         localStorage.setItem("users_active_tab", activeTab)
-    }, [activeTab])
+    }, [activeTab, isAdmin])
 
     // Keep active tab in sync if tab parameter changes in URL
     React.useEffect(() => {
@@ -227,7 +236,10 @@ export function UsersPage() {
 
     // Fetch Internal Users (Admin only)
     const fetchUsers = React.useCallback(async () => {
-        if (!isAdmin) return
+        if (!isAdmin) {
+            setLoadingUsers(false)
+            return
+        }
         setLoadingUsers(true)
         try {
             const resData = await userService.getUsers()
@@ -248,7 +260,10 @@ export function UsersPage() {
 
     // Fetch Subusers (Admin gets all, Parent user gets their own)
     const fetchSubusers = React.useCallback(async () => {
-        if (!canManageSubusers) return
+        if (!canViewSubusers) {
+            setLoadingSubusers(false)
+            return
+        }
         setLoadingSubusers(true)
         try {
             const resData = await userService.getSubusers()
@@ -261,11 +276,14 @@ export function UsersPage() {
         } finally {
             setLoadingSubusers(false)
         }
-    }, [canManageSubusers])
+    }, [canViewSubusers])
 
     // Fetch Guest Users
     const fetchGuestUsers = React.useCallback(async () => {
-        if (!canManageSubusers) return
+        if (!canViewSubusers) {
+            setLoadingGuests(false)
+            return
+        }
         setLoadingGuests(true)
         try {
             const resData = await guestUserService.getGuestUsers()
@@ -277,16 +295,23 @@ export function UsersPage() {
         } finally {
             setLoadingGuests(false)
         }
-    }, [canManageSubusers])
+    }, [canViewSubusers])
 
     // Initial Load
     React.useEffect(() => {
-        if (isAdmin) fetchUsers()
-        if (canManageSubusers) {
+        if (isAdmin) {
+            fetchUsers()
+        } else {
+            setLoadingUsers(false)
+        }
+        if (canViewSubusers) {
             fetchSubusers()
             fetchGuestUsers()
+        } else {
+            setLoadingSubusers(false)
+            setLoadingGuests(false)
         }
-    }, [isAdmin, canManageSubusers, fetchUsers, fetchSubusers, fetchGuestUsers])
+    }, [isAdmin, canViewSubusers, fetchUsers, fetchSubusers, fetchGuestUsers])
 
     // Delete Handlers for Internal User / Subuser
     const handleDeleteConfirm = async () => {
@@ -866,7 +891,9 @@ export function UsersPage() {
                                             <th className="text-left px-3.5 py-2 font-semibold text-muted-foreground uppercase text-[10px] sm:text-[11px] tracking-wider">Privileges</th>
                                             <th className="text-left px-3.5 py-2 font-semibold text-muted-foreground uppercase text-[10px] sm:text-[11px] tracking-wider">Page Permissions</th>
                                             <th className="text-left px-3.5 py-2 font-semibold text-muted-foreground uppercase text-[10px] sm:text-[11px] tracking-wider">Assigned Scope</th>
-                                            <th className="text-right px-3.5 py-2 font-semibold text-muted-foreground uppercase text-[10px] sm:text-[11px] tracking-wider">Actions</th>
+                                            {canManageSubusers && (
+                                                <th className="text-right px-3.5 py-2 font-semibold text-muted-foreground uppercase text-[10px] sm:text-[11px] tracking-wider">Actions</th>
+                                            )}
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-border/40">
@@ -905,9 +932,9 @@ export function UsersPage() {
                                                             }`}>
                                                                 {u.role === "Admin" ? "Admin (Full Access)" : "Standard User"}
                                                             </span>
-                                                            {u.canCreateUser && (
+                                                            {(u.canCreateUser || hasPagePermission(u.allowedPages, "/users")) && u.role !== "Subuser" && (
                                                                 <span className="text-[10px] font-semibold text-purple-600 dark:text-purple-400 bg-purple-500/10 px-2 py-0.5 rounded-full">
-                                                                    Can Create Subusers
+                                                                    Users Management
                                                                 </span>
                                                             )}
                                                         </div>
@@ -1031,7 +1058,9 @@ export function UsersPage() {
                                 <div className="flex flex-col items-center justify-center opacity-50">
                                     <UserCheck className="size-12 mb-4" />
                                     <p className="font-medium">No subusers registered.</p>
-                                    <p className="text-xs mt-1">Click "Create Subuser" above to provision a scoped subuser account.</p>
+                                    {canManageSubusers && (
+                                        <p className="text-xs mt-1">Click "Create Subuser" above to provision a scoped subuser account.</p>
+                                    )}
                                 </div>
                             </div>
                         ) : (
@@ -1047,7 +1076,9 @@ export function UsersPage() {
                                             <th className="text-left px-3.5 py-2 font-semibold text-muted-foreground uppercase text-[10px] sm:text-[11px] tracking-wider">Status & Expiry</th>
                                             <th className="text-left px-3.5 py-2 font-semibold text-muted-foreground uppercase text-[10px] sm:text-[11px] tracking-wider">Page Permissions</th>
                                             <th className="text-left px-3.5 py-2 font-semibold text-muted-foreground uppercase text-[10px] sm:text-[11px] tracking-wider">Assigned Scope</th>
-                                            <th className="text-right px-3.5 py-2 font-semibold text-muted-foreground uppercase text-[10px] sm:text-[11px] tracking-wider">Actions</th>
+                                            {canManageSubusers && (
+                                                <th className="text-right px-3.5 py-2 font-semibold text-muted-foreground uppercase text-[10px] sm:text-[11px] tracking-wider">Actions</th>
+                                            )}
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-border/40">
@@ -1131,41 +1162,43 @@ export function UsersPage() {
                                                             )}
                                                         </div>
                                                     </td>
-                                                    <td className="px-3.5 py-2 text-right">
-                                                        <div className="flex items-center justify-end gap-1.5">
-                                                            <Button
-                                                                variant="ghost"
-                                                                size="sm"
-                                                                onClick={() => {
-                                                                    setEditingSubuser(sub)
-                                                                    setShowSubuserModal(true)
-                                                                }}
-                                                                className="h-8 px-2 text-xs font-semibold hover:bg-muted"
-                                                                title="Edit Subuser Profile"
-                                                            >
-                                                                <EditIcon className="size-3.5" />
-                                                            </Button>
-                                                            <Button
-                                                                variant="ghost"
-                                                                size="sm"
-                                                                onClick={() => navigate(`/users/${sub._id}/access`)}
-                                                                className="h-8 px-2.5 text-xs font-semibold hover:bg-primary/10 hover:text-primary gap-1.5 cursor-pointer"
-                                                                title="Manage Permissions & Access"
-                                                            >
-                                                                <ShieldIcon className="size-3.5 text-primary" />
-                                                                <span>Manage Access</span>
-                                                            </Button>
-                                                            <Button
-                                                                variant="ghost"
-                                                                size="sm"
-                                                                onClick={() => setDeletingUser({ id: sub._id, name: sub.name, isSubuser: true })}
-                                                                className="h-8 w-8 p-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive cursor-pointer"
-                                                                title="Delete Subuser"
-                                                            >
-                                                                <TrashIcon className="size-4" />
-                                                            </Button>
-                                                        </div>
-                                                    </td>
+                                                    {canManageSubusers && (
+                                                        <td className="px-3.5 py-2 text-right">
+                                                            <div className="flex items-center justify-end gap-1.5">
+                                                                <Button
+                                                                    variant="ghost"
+                                                                    size="sm"
+                                                                    onClick={() => {
+                                                                        setEditingSubuser(sub)
+                                                                        setShowSubuserModal(true)
+                                                                    }}
+                                                                    className="h-8 px-2 text-xs font-semibold hover:bg-muted"
+                                                                    title="Edit Subuser Profile"
+                                                                >
+                                                                    <EditIcon className="size-3.5" />
+                                                                </Button>
+                                                                <Button
+                                                                    variant="ghost"
+                                                                    size="sm"
+                                                                    onClick={() => navigate(`/users/${sub._id}/access`)}
+                                                                    className="h-8 px-2.5 text-xs font-semibold hover:bg-primary/10 hover:text-primary gap-1.5 cursor-pointer"
+                                                                    title="Manage Permissions & Access"
+                                                                >
+                                                                    <ShieldIcon className="size-3.5 text-primary" />
+                                                                    <span>Manage Access</span>
+                                                                </Button>
+                                                                <Button
+                                                                    variant="ghost"
+                                                                    size="sm"
+                                                                    onClick={() => setDeletingUser({ id: sub._id, name: sub.name, isSubuser: true })}
+                                                                    className="h-8 w-8 p-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive cursor-pointer"
+                                                                    title="Delete Subuser"
+                                                                >
+                                                                    <TrashIcon className="size-4" />
+                                                                </Button>
+                                                            </div>
+                                                        </td>
+                                                    )}
                                                 </tr>
                                             )
                                         })}
@@ -1231,7 +1264,9 @@ export function UsersPage() {
                                     <p className="text-xs mt-1">
                                         {guestSearchTerm || guestStatusFilter !== "All"
                                             ? "Try adjusting your search criteria or status filter."
-                                            : "Click 'Create Guest User' to provision a 15-day guest inspection account."}
+                                            : canManageSubusers
+                                            ? "Click 'Create Guest User' to provision a 15-day guest inspection account."
+                                            : "No guest user accounts have been created."}
                                     </p>
                                 </div>
                             </div>
@@ -1245,7 +1280,9 @@ export function UsersPage() {
                                             <th className="text-left px-3.5 py-2 font-semibold text-muted-foreground uppercase text-[10px] sm:text-[11px] tracking-wider">Organization & Purpose</th>
                                             <th className="text-left px-3.5 py-2 font-semibold text-muted-foreground uppercase text-[10px] sm:text-[11px] tracking-wider">Created By</th>
                                             <th className="text-left px-3.5 py-2 font-semibold text-muted-foreground uppercase text-[10px] sm:text-[11px] tracking-wider">Access Validity</th>
-                                            <th className="text-right px-3.5 py-2 font-semibold text-muted-foreground uppercase text-[10px] sm:text-[11px] tracking-wider">Actions</th>
+                                            {canManageSubusers && (
+                                                <th className="text-right px-3.5 py-2 font-semibold text-muted-foreground uppercase text-[10px] sm:text-[11px] tracking-wider">Actions</th>
+                                            )}
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-border/40">
@@ -1387,72 +1424,74 @@ export function UsersPage() {
                                                     </td>
 
                                                     {/* Actions */}
-                                                    <td className="px-3.5 py-2 text-right">
-                                                        <div className="flex items-center justify-end gap-1.5">
-                                                            {/* Extend access button */}
-                                                            <Button
-                                                                variant="outline"
-                                                                size="sm"
-                                                                onClick={() => handleOpenExtendGuest(guest)}
-                                                                className="h-8 px-2.5 text-xs font-semibold border-indigo-500/30 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/10 gap-1.5 cursor-pointer shadow-xs"
-                                                                title="Extend Guest Access Window"
-                                                            >
-                                                                <ClockIcon className="size-3.5" />
-                                                                <span>Extend</span>
-                                                            </Button>
+                                                    {canManageSubusers && (
+                                                        <td className="px-3.5 py-2 text-right">
+                                                            <div className="flex items-center justify-end gap-1.5">
+                                                                {/* Extend access button */}
+                                                                <Button
+                                                                    variant="outline"
+                                                                    size="sm"
+                                                                    onClick={() => handleOpenExtendGuest(guest)}
+                                                                    className="h-8 px-2.5 text-xs font-semibold border-indigo-500/30 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/10 gap-1.5 cursor-pointer shadow-xs"
+                                                                    title="Extend Guest Access Window"
+                                                                >
+                                                                    <ClockIcon className="size-3.5" />
+                                                                    <span>Extend</span>
+                                                                </Button>
 
-                                                            {/* Edit button */}
-                                                            <Button
-                                                                variant="ghost"
-                                                                size="sm"
-                                                                onClick={() => handleOpenEditGuest(guest)}
-                                                                className="h-8 px-2 text-xs font-semibold hover:bg-muted cursor-pointer"
-                                                                title="Edit Guest Details"
-                                                            >
-                                                                <EditIcon className="size-3.5 text-muted-foreground" />
-                                                            </Button>
-
-                                                            {/* Reject / Expire button if Active */}
-                                                            {guest.status === "Active" && (
+                                                                {/* Edit button */}
                                                                 <Button
                                                                     variant="ghost"
                                                                     size="sm"
-                                                                    onClick={() => handleOpenRejectGuest(guest)}
-                                                                    className="h-8 w-8 p-0 text-amber-600 hover:bg-amber-500/10 cursor-pointer"
-                                                                    title="Expire / Revoke Access Now"
+                                                                    onClick={() => handleOpenEditGuest(guest)}
+                                                                    className="h-8 px-2 text-xs font-semibold hover:bg-muted cursor-pointer"
+                                                                    title="Edit Guest Details"
                                                                 >
-                                                                    <XCircleIcon className="size-4" />
+                                                                    <EditIcon className="size-3.5 text-muted-foreground" />
                                                                 </Button>
-                                                            )}
 
-                                                            {/* History button if extended before */}
-                                                            {guest.extensionHistory && guest.extensionHistory.length > 0 && (
+                                                                {/* Reject / Expire button if Active */}
+                                                                {guest.status === "Active" && (
+                                                                    <Button
+                                                                        variant="ghost"
+                                                                        size="sm"
+                                                                        onClick={() => handleOpenRejectGuest(guest)}
+                                                                        className="h-8 w-8 p-0 text-amber-600 hover:bg-amber-500/10 cursor-pointer"
+                                                                        title="Expire / Revoke Access Now"
+                                                                    >
+                                                                        <XCircleIcon className="size-4" />
+                                                                    </Button>
+                                                                )}
+
+                                                                {/* History button if extended before */}
+                                                                {guest.extensionHistory && guest.extensionHistory.length > 0 && (
+                                                                    <Button
+                                                                        variant="ghost"
+                                                                        size="sm"
+                                                                        onClick={() => {
+                                                                            setSelectedGuest(guest)
+                                                                            setHistoryGuestModalOpen(true)
+                                                                        }}
+                                                                        className="h-8 w-8 p-0 text-muted-foreground hover:bg-muted cursor-pointer"
+                                                                        title="View Extension History"
+                                                                    >
+                                                                        <Clock className="size-3.5" />
+                                                                    </Button>
+                                                                )}
+
+                                                                {/* Delete button */}
                                                                 <Button
                                                                     variant="ghost"
                                                                     size="sm"
-                                                                    onClick={() => {
-                                                                        setSelectedGuest(guest)
-                                                                        setHistoryGuestModalOpen(true)
-                                                                    }}
-                                                                    className="h-8 w-8 p-0 text-muted-foreground hover:bg-muted cursor-pointer"
-                                                                    title="View Extension History"
+                                                                    onClick={() => setDeletingGuest(guest)}
+                                                                    className="h-8 w-8 p-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive cursor-pointer"
+                                                                    title="Delete Guest Account"
                                                                 >
-                                                                    <Clock className="size-3.5" />
+                                                                    <TrashIcon className="size-4" />
                                                                 </Button>
-                                                            )}
-
-                                                            {/* Delete button */}
-                                                            <Button
-                                                                variant="ghost"
-                                                                size="sm"
-                                                                onClick={() => setDeletingGuest(guest)}
-                                                                className="h-8 w-8 p-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive cursor-pointer"
-                                                                title="Delete Guest Account"
-                                                            >
-                                                                <TrashIcon className="size-4" />
-                                                            </Button>
-                                                        </div>
-                                                    </td>
+                                                            </div>
+                                                        </td>
+                                                    )}
                                                 </tr>
                                             )
                                         })}
