@@ -11,11 +11,11 @@ export function QuickToolViewPage() {
     const queryProjectId = searchParams.get('projectId');
 
     const initialTool = (location.state as any)?.initialTool;
+    const bgLoc = (location.state as any)?.backgroundLocation;
     const fromStoreId = paramStoreId || queryStoreId || (location.state as any)?.fromStoreId || (location.state as any)?.storeId;
     const fromProjectId = queryProjectId || (location.state as any)?.projectId || (location.state as any)?.fromProjectId;
 
     const handleClose = () => {
-        const bgLoc = (location.state as any)?.backgroundLocation;
         if (bgLoc) {
             navigate(-1);
             return;
@@ -38,7 +38,7 @@ export function QuickToolViewPage() {
                 storeId={fromStoreId}
                 projectId={fromProjectId}
                 onClose={handleClose}
-                isStandalone={true}
+                isStandalone={!bgLoc}
             />
         </div>
     );

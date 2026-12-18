@@ -2,9 +2,7 @@ import * as React from "react"
 import {
     Card,
     CardContent,
-    CardDescription,
     CardHeader,
-    CardTitle,
 } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -254,42 +252,26 @@ export function ProfileManagementPage() {
 
             {/* Profile Table Card */}
             <Card className="rounded-xl border border-border/60 bg-card/60 backdrop-blur-xs shadow-2xs overflow-hidden flex flex-col mt-0.5">
-                <CardHeader className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-border/50 bg-muted/20 px-3.5 py-2.5 sm:px-4 sm:py-3">
-                    <div className="w-full sm:w-auto">
-                        <CardTitle className="flex items-center gap-2 text-sm sm:text-base font-bold">
-                            <Building2 className="size-4 text-primary shrink-0" />
-                            <span>{activeTab === "Subcontractor" ? "Subcontractors & Vendor Companies" : activeTab === "ScrapDealer" ? "Scrap Dealers Directory" : "Suppliers & Procurement Sources"}</span>
-                        </CardTitle>
-                        <CardDescription className="mt-0.5 text-[11px]">
-                            {activeTab === "Subcontractor"
-                                ? "Used in Delivery Challans, Return Challans, tool issues, and project assignments."
-                                : activeTab === "ScrapDealer"
-                                ? "Used in Delivery Challans and tool scrap transactions."
-                                : "Used in tool creation, Excel imports, and purchaser sourcing records."}
-                        </CardDescription>
+                <CardHeader className="flex flex-row items-center justify-between gap-3 border-b border-border/50 bg-muted/20 px-3.5 py-2.5 sm:px-4 sm:py-3">
+                    <div className="relative flex-1 max-w-sm">
+                        <SearchIcon className="absolute left-2.5 top-2 size-3.5 text-muted-foreground" />
+                        <Input
+                            placeholder="Search by name, code, GST, phone..."
+                            className="pl-8 h-7.5 rounded-lg border-border/50 bg-background/50 text-xs focus-visible:ring-primary/30 w-full"
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                        />
                     </div>
 
-                    <div className="flex items-center gap-2 w-full sm:w-auto">
-                        <div className="relative flex-1 sm:w-72">
-                            <SearchIcon className="absolute left-2.5 top-2 size-3.5 text-muted-foreground" />
-                            <Input
-                                placeholder="Search by name, code, GST, phone..."
-                                className="pl-8 h-7.5 rounded-lg border-border/50 bg-background/50 text-xs focus-visible:ring-primary/30 w-full"
-                                value={searchTerm}
-                                onChange={(e) => setSearchTerm(e.target.value)}
-                            />
-                        </div>
-
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => fetchProfiles()}
-                            className="h-7.5 w-7.5 p-0 rounded-lg border border-border/50 hover:bg-muted shrink-0"
-                            title="Refresh profiles"
-                        >
-                            <RefreshCcw className="size-3.5" />
-                        </Button>
-                    </div>
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => fetchProfiles()}
+                        className="h-7.5 w-7.5 p-0 rounded-lg border border-border/50 hover:bg-muted shrink-0"
+                        title="Refresh profiles"
+                    >
+                        <RefreshCcw className="size-3.5" />
+                    </Button>
                 </CardHeader>
 
                 <CardContent className="p-0">

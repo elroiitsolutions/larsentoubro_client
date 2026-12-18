@@ -50,7 +50,6 @@ import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from "@/comp
 import { MoveToScrapModal } from "./MoveToScrapModal"
 import { ToolInspectionModal } from "./ToolInspectionModal"
 import { DeleteProgressModal } from "./DeleteProgressModal"
-import { QuickToolViewModal } from "@/components/tools/QuickToolViewModal"
 import { useAuth } from "@/contexts/AuthContext"
 import NoAccessPage from "../NoAccessPage"
 import { hasPagePermission } from "@/utils/navigation"
@@ -214,7 +213,6 @@ export function StoreToolsPage({ overrideStoreId }: { overrideStoreId?: string }
     const [isBulkEditModalOpen, setIsBulkEditModalOpen] = useState(false);
     const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
     const [isInspectionModalOpen, setIsInspectionModalOpen] = useState(false);
-    const [quickViewTool, setQuickViewTool] = useState<any | null>(null);
     const [isSelectingAll, setIsSelectingAll] = useState(false);
     const [isBulkActionsOpen, setIsBulkActionsOpen] = useState(false);
     const bulkActionsRef = useRef<HTMLDivElement>(null);
@@ -1854,7 +1852,35 @@ export function StoreToolsPage({ overrideStoreId }: { overrideStoreId?: string }
                                             className={`group hover:bg-primary/[0.03] transition-colors duration-200 cursor-pointer whitespace-nowrap ${selectedToolIds.has(t._id) ? "bg-primary/[0.05]" : ""
                                                 }`}
                                             onClick={() => {
-                                                setQuickViewTool(t);
+                                                const toolId = t.toolId || t._id;
+                                                const currentProjId = (location.state as any)?.projectId || (typeof t.project === 'object' ? t.project?._id : t.project);
+                                                const effectiveToolStoreId = (storeId && storeId !== 'all')
+                                                    ? storeId
+                                                    : (typeof t.currentSite === 'object' ? t.currentSite?._id : t.currentSite) || storeId;
+                                                const targetPath = `/vt/${encodeURIComponent(toolId)}`;
+
+                                                const existingBreadcrumbs = (location.state as any)?.breadcrumbs || (
+                                                    isAllToolsMode
+                                                        ? [{ label: 'Tools', href: '/tools' }]
+                                                        : [
+                                                            { label: 'Projects', href: '/projects' },
+                                                            { label: 'Stores', href: (location.state as any)?.projectId ? `/projects/${(location.state as any).projectId}/stores` : '/projects' },
+                                                            { label: 'Tools', href: `/stores/${storeId}/tools` }
+                                                        ]
+                                                );
+                                                const newBreadcrumbs = [
+                                                    ...existingBreadcrumbs,
+                                                    { label: `Quick View (${toolId})`, href: targetPath }
+                                                ];
+                                                navigate(targetPath, {
+                                                    state: {
+                                                        initialTool: t,
+                                                        backgroundLocation: location,
+                                                        fromStoreId: effectiveToolStoreId,
+                                                        projectId: currentProjId,
+                                                        breadcrumbs: newBreadcrumbs
+                                                    }
+                                                });
                                             }}
                                         >
                                             <td className="px-2.5 py-2 text-center" onClick={(e) => handleToggleTool(t, e)}>
@@ -2647,12 +2673,6 @@ export function StoreToolsPage({ overrideStoreId }: { overrideStoreId?: string }
                 totalCount={deleteProgressModal.totalCount}
                 onComplete={handleDeleteJobComplete}
                 onClose={() => setDeleteProgressModal({ open: false, jobId: null, totalCount: 0 })}
-            />
-
-            <QuickToolViewModal
-                tool={quickViewTool}
-                open={Boolean(quickViewTool)}
-                onClose={() => setQuickViewTool(null)}
             />
         </div>
     )
