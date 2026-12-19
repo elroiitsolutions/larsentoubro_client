@@ -170,35 +170,19 @@ const drawLnTHeader = (doc: any, challan: any, isReturn: boolean) => {
     const vendorCodeStr = challan.vendorCode || challan.vendor?.vendorCode || '-';
     const locationStr = challan.locationChainage ? `Loc: ${challan.locationChainage}` : '';
 
-    if (isReturn) {
-        doc.text(`Subcontractor: ${vendorName}`, 112, 39);
-        if (challan.parentDcNumber) {
-            doc.setFontSize(7.5);
-            doc.text(`Return against DC No.: ${formatDCNumber(challan.parentDcNumber)} dated ${formatDateDDMMYYYY(challan.parentDcDate)}`, 112, 45);
-        }
-    } else {
-        doc.text(vendorName, 112, 39, { maxWidth: 82 });
-        doc.setFontSize(7.5);
-        doc.text(`Addr: ${vendorAddr}`, 112, 44, { maxWidth: 82 });
-        if (locationStr || challan.workFrontLocation) {
-            const locText = `${locationStr} ${challan.workFrontLocation ? '| ' + challan.workFrontLocation : ''}`.trim();
-            doc.text(locText, 112, 49, { maxWidth: 82 });
-        }
-        const isScrapChallan = Boolean(
-            challan.isScrapDC || 
-            challan.challanType === 'Scrap' || 
-            challan.vendor?.profileType === 'ScrapDealer' || 
-            (challan.vendor?.vendorCode && String(challan.vendor.vendorCode).startsWith('SCR-')) ||
-            (challan.remarks && typeof challan.remarks === 'string' && challan.remarks.toLowerCase().includes('scrap')) ||
-            (challan.notes && typeof challan.notes === 'string' && challan.notes.toLowerCase().includes('scrap'))
-        );
+    doc.text(vendorName, 112, 39, { maxWidth: 82 });
+    doc.setFontSize(7.5);
+    doc.text(`Addr: ${vendorAddr}`, 112, 44, { maxWidth: 82 });
+    if (locationStr || challan.workFrontLocation) {
+        const locText = `${locationStr} ${challan.workFrontLocation ? '| ' + challan.workFrontLocation : ''}`.trim();
+        doc.text(locText, 112, 49, { maxWidth: 82 });
+    }
 
-        if (!isScrapChallan) {
-            const siteAndTransfer = challan.transferFromDcNumber 
-                ? `Site: ${siteCodeStr} | Transfer from: ${formatDCNumber(challan.transferFromDcNumber)}` 
-                : `Site Code: ${siteCodeStr}`;
-            doc.text(siteAndTransfer, 112, 54, { maxWidth: 82 });
-        }
+    if (!isScrapChallan) {
+        const siteAndTransfer = challan.transferFromDcNumber
+            ? `Site: ${siteCodeStr} | Transfer from: ${formatDCNumber(challan.transferFromDcNumber)}`
+            : `Site Code: ${siteCodeStr}`;
+        doc.text(siteAndTransfer, 112, 54, { maxWidth: 82 });
     }
 
     // Horizontal divider line across full box at Y: 58
