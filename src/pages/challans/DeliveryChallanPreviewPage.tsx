@@ -278,7 +278,7 @@ export function DeliveryChallanPreviewPage() {
                 toast.error("Cannot create Delivery Challan: One or more tools are marked as Missing");
                 return;
             }
-            if (initialTools.some((t: any) => !t.isPrinted)) {
+            if (!state?.isTransfer && initialTools.some((t: any) => !t.isPrinted)) {
                 return;
             }
             setCreating(true);
@@ -357,7 +357,7 @@ export function DeliveryChallanPreviewPage() {
                     </Button>
                     <Button
                         onClick={handleConfirmCreate}
-                        disabled={creating || initialTools.some((t: any) => !t.isPrinted)}
+                        disabled={creating || (!state?.isTransfer && initialTools.some((t: any) => !t.isPrinted))}
                         className="rounded-lg h-7.5 px-3 font-semibold shadow-xs flex items-center justify-center gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer w-full sm:w-auto text-[11px]"
                     >
                         {creating ? (
