@@ -26,6 +26,7 @@ import {
   Building2,
   FileText,
   QrCode,
+  Layers,
 } from "lucide-react"
 
 import logoUrl from "@/assets/logo.png"
@@ -43,6 +44,13 @@ const data = {
       title: "Scanner",
       url: "/qr-scanner",
       icon: <QrCode />,
+      isActive: false,
+      items: [],
+    },
+    {
+      title: "Split Tool Scanner",
+      url: "/split-tool-scanner",
+      icon: <Layers />,
       isActive: false,
       items: [],
     },
@@ -130,6 +138,13 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           icon: <QrCode />,
           isActive: true,
           items: [],
+        },
+        {
+          title: "Split Tool Scanner",
+          url: "/split-tool-scanner",
+          icon: <Layers />,
+          isActive: false,
+          items: [],
         }
       ]
     }
@@ -137,7 +152,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       return data.navMain
     }
     if (user?.role === "Vendor") {
-      return data.navMain.filter((item) => item.url === "/stores" || item.url === "/qr-scanner")
+      return data.navMain.filter((item) => item.url === "/stores" || item.url === "/qr-scanner" || item.url === "/split-tool-scanner")
     }
     const adminOnlyUrls = [
       "/reports/logins",
@@ -149,7 +164,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         if (item.url === "/users") {
           return Boolean(user?.canCreateUser || hasPagePermission(allowed, "/users"));
         }
-        if (item.url === "/qr-scanner") return true;
+        if (item.url === "/qr-scanner" || item.url === "/split-tool-scanner") return true;
         if (item.url === "/dashboard") return hasPagePermission(allowed, "/dashboard");
         if (item.url === "/projects") return hasPagePermission(allowed, "/projects");
         if (item.url === "/stores") return hasPagePermission(allowed, "/stores");

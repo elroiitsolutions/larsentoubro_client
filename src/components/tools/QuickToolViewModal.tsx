@@ -11,7 +11,8 @@ import {
     XCircle,
     AlertTriangle,
     QrCode,
-    Download
+    Download,
+    Layers
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -69,8 +70,16 @@ export function QuickToolViewModal({
 
         const fetchData = async () => {
             try {
+                const descStr = String(initialTool?.description || '').trim();
+                const needsCompatibleFetch =
+                    Boolean(effectiveToolId) &&
+                    (!initialTool ||
+                        (initialTool.compatibleTools === undefined &&
+                            (Boolean(initialTool.partType) ||
+                                /(?:[\s_-]+(?:type|part)[\s_-]*|[\s_-]+|\(\s*(?:(?:type|part)[\s_-]*)?)[AB]\s*\)?$/i.test(descStr))));
+
                 const promises: Promise<any>[] = [formService.getFormBySlug('tool-quick-view')];
-                if (!initialTool && effectiveToolId) {
+                if (needsCompatibleFetch) {
                     promises.unshift(toolService.getToolById(effectiveToolId, storeId, projectId));
                 }
 
@@ -78,11 +87,11 @@ export function QuickToolViewModal({
 
                 if (!isMounted) return;
 
-                if (!initialTool && effectiveToolId) {
+                if (needsCompatibleFetch) {
                     const toolRes = results[0];
                     if (toolRes.status === 'fulfilled' && toolRes.value?.success && toolRes.value?.data) {
-                        setTool(toolRes.value.data);
-                    } else {
+                        setTool((prev: any) => (prev ? { ...prev, ...toolRes.value.data } : toolRes.value.data));
+                    } else if (!initialTool) {
                         toast.error("Failed to fetch tool information");
                     }
 
@@ -392,17 +401,19 @@ export function QuickToolViewModal({
         >
             <div
                 onClick={(e) => e.stopPropagation()}
-                className="w-full max-w-md bg-background border border-border/80 shadow-2xl rounded-3xl p-5 relative animate-in zoom-in-95 duration-150 overflow-hidden text-left space-y-3"
+                className="w-full max-w-md max-h-[90vh] flex flex-col bg-background border border-border/80 shadow-2xl rounded-3xl relative animate-in zoom-in-95 duration-150 overflow-hidden text-left"
             >
                 {/* Close Button */}
                 <button
                     type="button"
                     onClick={onClose}
-                    className="absolute right-4 top-4 rounded-full p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-all cursor-pointer z-10"
+                    className="absolute right-4 top-4 rounded-full p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted/80 bg-background/80 backdrop-blur-xs transition-all cursor-pointer z-10"
                     title="Close"
                 >
                     <X className="size-4" />
                 </button>
+
+                <div className="flex-1 overflow-y-auto overscroll-contain p-5 space-y-3">
 
                 {loading ? (
                     <div className="flex flex-col items-center justify-center py-10 gap-2">
@@ -433,6 +444,18 @@ export function QuickToolViewModal({
                                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-primary/10 text-primary border border-primary/20 font-mono text-[11px] font-bold">
                                             <Tag className="size-3" />
                                             <span>{toolIdVal}</span>
+                                        </span>
+                                    )}
+
+                                    {/* Part Classification Badge (A Tool / B Tool) */}
+                                    {tool?.partType && (
+                                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-black uppercase tracking-wide border ${
+                                            tool.partType === 'A'
+                                                ? 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800'
+                                                : 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800'
+                                        }`}>
+                                            <Layers className="size-3 shrink-0" />
+                                            <span>{tool.partDisplay || `${tool.partType} Tool`}</span>
                                         </span>
                                     )}
 
@@ -640,8 +663,68 @@ export function QuickToolViewModal({
                                 )}
                             </div>
                         )}
+
+                        {/* Same-Store Interchangeable Type A <-> Type B Compatible Pool */}
+                        {tool?.partType && (
+                            <div className="border-t border-border/50 pt-2.5 space-y-2">
+                                <div className="flex items-center justify-between gap-2">
+                                    <div className="flex items-center gap-1.5 min-w-0">
+                                        <Layers className="size-3.5 text-primary shrink-0" />
+                                        <span className="text-[10px] font-extrabold uppercase tracking-wider text-foreground truncate">
+                                            Compatible {tool.partType === 'A' ? 'B' : 'A'} Tools (Same Store)
+                                        </span>
+                                    </div>
+                                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                                        tool.partType === 'A'
+                                            ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                            : 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
+                                    }`}>
+                                        {tool.compatibleCount ?? (Array.isArray(tool.compatibleTools) ? tool.compatibleTools.length : 0)} Matched
+                                    </span>
+                                </div>
+
+                                {Array.isArray(tool.compatibleTools) && tool.compatibleTools.length > 0 ? (
+                                    <div className="max-h-36 overflow-y-auto space-y-1.5 pr-1">
+                                        {tool.compatibleTools.map((match: any) => (
+                                            <div
+                                                key={match._id || match.toolId}
+                                                className="flex items-center justify-between gap-2 rounded-xl border border-border/50 bg-muted/30 px-2.5 py-1.5 text-[11px]"
+                                            >
+                                                <div className="min-w-0">
+                                                    <div className="flex items-center gap-1.5">
+                                                        <span className="font-mono font-bold text-foreground truncate">
+                                                            {match.toolId}
+                                                        </span>
+                                                        <span className={`px-1.5 py-0.2 rounded text-[9px] font-black uppercase ${
+                                                            match.partType === 'A'
+                                                                ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
+                                                                : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                                        }`}>
+                                                            {match.partDisplay || `${match.partType} Tool`}
+                                                        </span>
+                                                    </div>
+                                                    <p className="text-[10px] text-muted-foreground truncate">
+                                                        {match.description}
+                                                    </p>
+                                                </div>
+                                                <span className="text-[10px] font-semibold text-muted-foreground shrink-0">
+                                                    {match.status || 'Available'}
+                                                </span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                ) : (
+                                    <p className="text-[11px] text-muted-foreground italic">
+                                        {tool.compatibleTools === undefined
+                                            ? 'Checking compatible tools in this store...'
+                                            : `No compatible ${tool.partType === 'A' ? 'B' : 'A'} tools available in this store.`}
+                                    </p>
+                                )}
+                            </div>
+                        )}
                     </div>
                 )}
+                </div>
             </div>
         </div>
     );

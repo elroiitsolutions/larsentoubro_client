@@ -8,6 +8,7 @@ export const PAGE_ALIAS_TO_CANONICAL: Record<string, string> = {
 
 export const ADMIN_ALL_ALLOWED_PAGES: string[] = [
     "/qr-scanner",
+    "/split-tool-scanner",
     "/scanner",
     "/dashboard",
     "/projects",
@@ -24,6 +25,7 @@ export const ADMIN_ALL_ALLOWED_PAGES: string[] = [
 
 export const SELECTABLE_PAGE_URLS: string[] = [
     "/qr-scanner",
+    "/split-tool-scanner",
     "/dashboard",
     "/projects",
     "/challans",
@@ -52,12 +54,12 @@ export function normalizeAllowedPages(pages?: string[] | null): string[] {
 
 export function countSelectablePages(pages?: string[] | null): number {
     const normalized = normalizeAllowedPages(pages);
-    return SELECTABLE_PAGE_URLS.filter((u) => u === "/qr-scanner" || normalized.includes(u)).length;
+    return SELECTABLE_PAGE_URLS.filter((u) => u === "/qr-scanner" || u === "/split-tool-scanner" || normalized.includes(u)).length;
 }
 
 export function hasPagePermission(allowedPages: string[] | undefined | null, targetPage: string): boolean {
     const normalizedTarget = normalizePagePath(targetPage);
-    if (normalizedTarget === "/qr-scanner") return true;
+    if (normalizedTarget === "/qr-scanner" || normalizedTarget === "/split-tool-scanner") return true;
     const normalizedAllowed = normalizeAllowedPages(allowedPages);
     if (normalizedTarget === "/stores" || normalizedTarget === "/tools") {
         return (
@@ -99,7 +101,7 @@ export function getDefaultAllowedPath(user: any): string {
     if (allowed.includes("/settings")) return "/settings";
 
     // If any custom path exists, navigate there
-    const validCustom = allowed.find((p) => typeof p === "string" && p.startsWith("/") && p !== "/qr-scanner");
+    const validCustom = allowed.find((p) => typeof p === "string" && p.startsWith("/") && p !== "/qr-scanner" && p !== "/split-tool-scanner");
     if (validCustom) return validCustom;
 
     return "/qr-scanner";

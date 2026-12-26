@@ -59,7 +59,7 @@ export function NotificationBell() {
 
     // Load all notifications (Tools + Guests)
     const loadAllNotifications = useCallback(async (showSpinner = false) => {
-        if (!user) return
+        if (!user || user.role === "Guest") return
         if (showSpinner) setLoading(true)
         try {
             const promises: Promise<any>[] = [
@@ -93,7 +93,7 @@ export function NotificationBell() {
 
     // Initial load + poll every 30 seconds + instant update on relevant events
     useEffect(() => {
-        if (!user) return
+        if (!user || user.role === "Guest") return
         loadAllNotifications()
         const interval = setInterval(() => {
             loadAllNotifications()
@@ -281,6 +281,10 @@ export function NotificationBell() {
 
     // If no user is logged in, do not display bell
     if (!user) {
+        return null
+    }
+
+    if (!user || user.role === "Guest") {
         return null
     }
 

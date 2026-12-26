@@ -248,6 +248,13 @@ const getPageDetails = (pathname: string, state?: any, lastBreadcrumbLabel?: str
         };
     }
 
+    if (pathname === '/split-tool-scanner') {
+        return {
+            title: "Split Tool Scanner",
+            description: "Scan two tools side-by-side to verify Type A and Type B compatibility within the same store."
+        };
+    }
+
     const title = lastBreadcrumbLabel || "Page Details";
     return {
         title,
@@ -256,6 +263,7 @@ const getPageDetails = (pathname: string, state?: any, lastBreadcrumbLabel?: str
 };
 import { ChevronRightIcon, Info } from "lucide-react"
 import { NotificationBell } from "@/components/notifications/NotificationBell"
+import { SidebarTrigger } from "@/components/ui/sidebar"
 
 const generateBreadcrumbs = (pathname: string, state?: any): Array<{ label: string, href: string }> => {
     const projectId = state?.projectId || state?.fromProjectId;
@@ -473,8 +481,9 @@ export function SiteHeader() {
     const pageDetails = getPageDetails(pathname, state, lastLabel);
 
     return (
-        <header className="sticky top-0 z-20 flex h-10 sm:h-11 shrink-0 items-center gap-2 border-b border-border/40 bg-background/80 backdrop-blur-md px-4 transition-all duration-300">
-            <Breadcrumb>
+        <header className="sticky top-0 z-20 flex h-11 shrink-0 items-center gap-2 border-b border-border/40 bg-background/80 backdrop-blur-md px-3 sm:px-4 transition-all duration-300">
+            <SidebarTrigger className="md:hidden shrink-0 -ml-1 cursor-pointer" />
+            <Breadcrumb className="min-w-0 flex-1">
                 <BreadcrumbList className="font-medium tracking-tight sm:gap-1.5 text-sm text-foreground/80 flex-nowrap items-center overflow-x-auto no-scrollbar">
                     {finalBreadcrumbs.map((item: any, index: number) => {
                         if (!item) return null;

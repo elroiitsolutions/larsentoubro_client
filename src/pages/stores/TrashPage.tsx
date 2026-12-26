@@ -54,6 +54,21 @@ const cleanToolId = (id?: string) => {
 };
 
 const PAGE_SIZE_OPTIONS = [10, 15, 30, 50, 100, 200];
+const executeBulkInChunks = async (
+    ids: string[],
+    actionFn: (chunkIds: string[]) => Promise<{ success?: boolean; data?: { count?: number } }>,
+    chunkSize = 1000
+): Promise<number> => {
+    let totalProcessed = 0
+    for (let i = 0; i < ids.length; i += chunkSize) {
+        const chunk = ids.slice(i, i + chunkSize)
+        const res = await actionFn(chunk)
+        if (res?.success) {
+            totalProcessed += Number(res.data?.count ?? chunk.length)
+        }
+    }
+    return totalProcessed
+}
 
 export function TrashPage() {
     const { user } = useAuth()
@@ -187,6 +202,45 @@ export function TrashPage() {
                 const next = new Set<string>(allIds)
                 setSelectedIds(next)
                 toast.success(`Selected all ${allIds.length} deleted tools`)
+                return
+            }
+
+            const collectedIds = new Set<string>()
+            const pageLimit = 200
+
+            const firstRes = await toolService.getDeletedTools({
+                page: "1",
+                limit: String(pageLimit),
+                search
+            })
+            if (firstRes?.success && Array.isArray(firstRes.data)) {
+                firstRes.data.forEach((t: any) => t?._id && collectedIds.add(t._id))
+                const serverTotalPages = Math.max(1, Number(firstRes.totalPages || 1))
+                for (let startPage = 2; startPage <= serverTotalPages; startPage += 5) {
+                    const batchPages: number[] = []
+                    for (let p = startPage; p < startPage + 5 && p <= serverTotalPages; p++) {
+                        batchPages.push(p)
+                    }
+                    const batchResults = await Promise.all(
+                        batchPages.map((p) =>
+                            toolService.getDeletedTools({
+                                page: String(p),
+                                limit: String(pageLimit),
+                                search
+                            })
+                        )
+                    )
+                    batchResults.forEach((pageRes) => {
+                        if (pageRes?.success && Array.isArray(pageRes.data)) {
+                            pageRes.data.forEach((t: any) => t?._id && collectedIds.add(t._id))
+                        }
+                    })
+                }
+            }
+
+            if (collectedIds.size > 0) {
+                setSelectedIds(collectedIds)
+                toast.success(`Selected all ${collectedIds.size} deleted tools`)
             }
         } catch (err: any) {
             console.error("Error selecting all deleted tools:", err)
@@ -260,11 +314,9 @@ export function TrashPage() {
                 setDeletedTools(prev => prev.filter(t => !selectedIds.has(t._id)))
                 setTotal(prev => Math.max(0, prev - ids.length))
                 handleClearSelection()
-                const res = await toolService.bulkRestoreTools(ids)
-                if (res.success) {
-                    toast.success(res.message || "Selected tools restored successfully")
-                    fetchDeletedTools()
-                }
+                const restoredTotal = await executeBulkInChunks(ids, toolService.bulkRestoreTools)
+                toast.success(`Successfully restored ${restoredTotal || ids.length} tools`)
+                fetchDeletedTools()
             } else if (dialogState.type === 'permanent' && dialogState.targetId) {
                 const targetId = dialogState.targetId
                 setDeletedTools(prev => prev.filter(t => t._id !== targetId))
@@ -284,11 +336,9 @@ export function TrashPage() {
                 setDeletedTools(prev => prev.filter(t => !selectedIds.has(t._id)))
                 setTotal(prev => Math.max(0, prev - ids.length))
                 handleClearSelection()
-                const res = await toolService.bulkPermanentDeleteTools(ids)
-                if (res.success) {
-                    toast.success(res.message || "Selected tools permanently deleted")
-                    fetchDeletedTools()
-                }
+                const deletedTotal = await executeBulkInChunks(ids, toolService.bulkPermanentDeleteTools)
+                toast.success(`Successfully permanently deleted ${deletedTotal || ids.length} tools`)
+                fetchDeletedTools()
             }
         } catch (error: any) {
             console.error(error)

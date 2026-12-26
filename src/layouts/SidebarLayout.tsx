@@ -1,31 +1,21 @@
-import { Outlet, useLocation } from "react-router-dom"
+import { Outlet } from "react-router-dom"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { AppSidebar } from "@/components/app-sidebar"
 import { SiteHeader } from "@/components/site-header"
-import { ScrollArea } from "@/components/ui/scroll-area"
 import { MobileBottomNav } from "@/components/layout/MobileBottomNav"
 
 export function SidebarLayout() {
-    const location = useLocation()
-    const isDashboard = location.pathname === "/dashboard" || location.pathname === "/"
-
     return (
-        <SidebarProvider defaultOpen={false} className="h-screen overflow-hidden">
+        <SidebarProvider defaultOpen={false} className="h-dvh w-full overflow-hidden">
             <AppSidebar />
-            <SidebarInset className="h-screen overflow-hidden flex flex-col">
+            <SidebarInset className="h-dvh w-full overflow-hidden flex flex-col min-w-0">
                 <SiteHeader />
-                {isDashboard ? (
-                    <div className="flex-1 min-h-0 px-4 pt-0 pb-20 md:pb-4 flex flex-col overflow-y-auto">
+                <div className="flex-1 min-h-0 w-full px-3 sm:px-4 pt-2 pb-24 md:pb-4 flex flex-col overflow-y-auto overflow-x-hidden">
+                    <div className="w-full min-w-0 flex-1 flex flex-col">
                         <Outlet />
                     </div>
-                ) : (
-                    <ScrollArea className="flex-1 min-h-0 [&_[data-slot=scroll-area-viewport]>div]:!block [&_[data-slot=scroll-area-viewport]>div]:min-h-full">
-                        <div className="p-4 pt-0 pb-20 md:pb-0 flex flex-col min-h-full">
-                            <Outlet />
-                        </div>
-                    </ScrollArea>
-                )}
-                {/* 5-Button Modern Fixed Bottom Navigation Bar on Mobile Viewports */}
+                </div>
+                {/* Mobile Fixed Bottom Navigation Bar */}
                 <MobileBottomNav />
             </SidebarInset>
         </SidebarProvider>

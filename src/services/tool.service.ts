@@ -1,10 +1,26 @@
 import api, { buildApiUrl } from "@/lib/axios";
 
+export interface CompatiblePartItem {
+    _id: string;
+    toolId: string;
+    description: string;
+    partType: 'A' | 'B';
+    partDisplay: 'A Tool' | 'B Tool';
+    assemblyFamily: string;
+    status: string;
+    serialNumber?: number | null;
+}
+
 export interface ToolRecord {
     _id: string;
     toolId?: string;
     toolCode?: string;
     description?: string;
+    partType?: 'A' | 'B' | null;
+    partDisplay?: 'A Tool' | 'B Tool' | string | null;
+    assemblyFamily?: string | null;
+    compatibleCount?: number;
+    compatibleTools?: CompatiblePartItem[];
     toolType?: string;
     status: string;
     makeYear?: string;
