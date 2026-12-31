@@ -67,22 +67,24 @@ export function UserWaitingScreen({ requestId, pollSecret = "", email, onApprove
 
         // 2. Fallback polling every 3 seconds
         const pollInterval = setInterval(async () => {
-            if (status !== "PENDING") return
             try {
                 const res = await api.get(`/api/users/login-request/${requestId}`, {
                     headers: pollSecret ? { "X-Poll-Secret": pollSecret } : undefined,
                 })
                 if (res.data.success) {
                     if (res.data.status === "APPROVED" && res.data.token) {
+                        clearInterval(pollInterval)
                         if (isMounted) {
                             onApproved(res.data.token, res.data.user)
                         }
                     } else if (res.data.status === "REJECTED") {
+                        clearInterval(pollInterval)
                         if (isMounted) {
                             setStatus("REJECTED")
                             setRejectReason(res.data.reason || "Your login request was rejected by the administrator.")
                         }
                     } else if (res.data.status === "EXPIRED") {
+                        clearInterval(pollInterval)
                         if (isMounted) {
                             setStatus("EXPIRED")
                         }
@@ -111,7 +113,7 @@ export function UserWaitingScreen({ requestId, pollSecret = "", email, onApprove
             clearInterval(pollInterval)
             clearInterval(timer)
         }
-    }, [requestId, pollSecret, onApproved, status])
+    }, [requestId, pollSecret, onApproved])
 
     const formatTime = (seconds: number) => {
         const m = Math.floor(seconds / 60).toString().padStart(2, '0')

@@ -19,7 +19,8 @@ import {
     Store,
     Calendar,
     Tag,
-    RefreshCw
+    RefreshCw,
+    Layers
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,6 +35,10 @@ interface ToolValidityData {
     validityLabel: string;
     isValid: boolean;
     status: string;
+    partType?: 'A' | 'B' | null;
+    partDisplay?: string | null;
+    assemblyFamily?: string | null;
+    compatibleCount?: number;
 }
 
 export function QRScannerPage() {
@@ -234,12 +239,12 @@ export function QRScannerPage() {
     };
 
     return (
-        <div className="min-h-screen bg-slate-950 text-slate-50 flex flex-col font-sans">
+        <div className="rounded-2xl overflow-hidden bg-slate-950 text-slate-50 flex flex-col font-sans border border-slate-800/80 shadow-lg">
             {/* Header */}
-            <header className="border-b border-slate-800 bg-slate-900/80 backdrop-blur-md px-4 py-3 flex items-center justify-between sticky top-0 z-30">
-                <div className="flex items-center gap-3">
-                    <div className="size-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
-                        <QrCode className="size-5" />
+            <header className="border-b border-slate-800 bg-slate-900/90 backdrop-blur-md px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                    <div className="size-8 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
+                        <QrCode className="size-4" />
                     </div>
                     <div>
                         <h1 className="text-sm font-bold tracking-tight text-white leading-tight">L&T Tool Validator</h1>
@@ -247,6 +252,16 @@ export function QRScannerPage() {
                     </div>
                 </div>
                 <div className="flex items-center gap-2">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => navigate("/split-tool-scanner")}
+                        className="border-sky-500/40 bg-sky-500/10 hover:bg-sky-500/20 text-sky-300 text-[11px] font-semibold rounded-lg cursor-pointer h-8 px-2.5"
+                    >
+                        <Layers className="size-3.5 mr-1.5" />
+                        Split Scanner
+                    </Button>
                     <span className="hidden sm:inline-block px-2.5 py-1 rounded-full bg-slate-800 text-[11px] font-semibold text-slate-300">
                         {user?.email || "Guest Session"}
                     </span>
@@ -255,9 +270,9 @@ export function QRScannerPage() {
                             variant="outline"
                             size="sm"
                             onClick={logout}
-                            className="border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-xs rounded-lg cursor-pointer"
+                            className="border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-[11px] rounded-lg cursor-pointer h-8 px-2.5"
                         >
-                            <LogOut className="size-3.5 mr-1.5" />
+                            <LogOut className="size-3.5 mr-1" />
                             Logout
                         </Button>
                     )}
@@ -265,9 +280,9 @@ export function QRScannerPage() {
             </header>
 
             {/* Main Content Area */}
-            <main className="flex-1 max-w-xl w-full mx-auto p-4 flex flex-col gap-5 justify-center">
+            <main className="flex-1 max-w-md w-full mx-auto p-3.5 sm:p-4 flex flex-col gap-3.5 justify-center">
                 {/* Scanner Viewfinder Box */}
-                <div className="relative aspect-square w-full bg-slate-900 border border-slate-800 rounded-3xl overflow-hidden shadow-2xl flex flex-col items-center justify-center">
+                <div className="relative aspect-[4/3] sm:aspect-square max-h-[340px] w-full bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-xl flex flex-col items-center justify-center">
                     <video
                         ref={videoRef}
                         className={`w-full h-full object-cover transition-opacity duration-300 ${
@@ -371,7 +386,7 @@ export function QRScannerPage() {
                 >
                     <div
                         onClick={(e) => e.stopPropagation()}
-                        className="w-full max-w-md bg-slate-900 border border-slate-800 shadow-2xl rounded-3xl p-6 relative animate-in zoom-in-95 duration-200 text-left space-y-4"
+                        className="w-full max-w-md max-h-[90vh] overflow-y-auto overscroll-contain bg-slate-900 border border-slate-800 shadow-2xl rounded-3xl p-6 relative animate-in zoom-in-95 duration-200 text-left space-y-4"
                     >
                         {/* Error Case: Tool Not Found or Invalid QR */}
                         {lookupError ? (
@@ -448,7 +463,18 @@ export function QRScannerPage() {
                                     <h2 className="text-base font-black text-slate-100 leading-snug">
                                         {lookupResult.description}
                                     </h2>
-                                    <div className="flex items-center gap-2">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        {lookupResult.partType && (
+                                            <span
+                                                className={`inline-flex items-center px-2.5 py-0.5 rounded-lg text-[11px] font-black uppercase tracking-wide border ${
+                                                    lookupResult.partType === 'A'
+                                                        ? 'bg-sky-500/20 border-sky-400/50 text-sky-200'
+                                                        : 'bg-amber-500/20 border-amber-400/50 text-amber-200'
+                                                }`}
+                                            >
+                                                {lookupResult.partDisplay || `${lookupResult.partType} Tool`}
+                                            </span>
+                                        )}
                                         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-200 font-mono text-[11px] font-bold">
                                             <Tag className="size-3 text-emerald-400" />
                                             {lookupResult.toolId}
@@ -492,6 +518,17 @@ export function QRScannerPage() {
                                             {lookupResult.expiryDate}
                                         </span>
                                     </div>
+
+                                    {lookupResult.partType && (
+                                        <div className="flex items-center justify-between border-t border-slate-800/80 pt-2">
+                                            <span className="font-semibold text-[11px] text-slate-400">
+                                                Compatible {lookupResult.partType === 'A' ? 'B' : 'A'} Tools (Same Store)
+                                            </span>
+                                            <span className="font-bold font-mono text-emerald-300">
+                                                {lookupResult.compatibleCount ?? 0} Available
+                                            </span>
+                                        </div>
+                                    )}
                                 </div>
 
                                 {/* Modal Close / Next Scan Action Button */}

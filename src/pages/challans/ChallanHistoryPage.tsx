@@ -228,18 +228,21 @@ export function ChallanHistoryPage() {
                 isTransfer: true,
                 transferFromDcId: challan._id,
                 transferFromDcNumber: challan.challanNumber,
-                selectedTools: (challan.items || []).map((t: any, idx: number) => ({
-                    _id: t.tool?._id || t.tool,
-                    toolId: t.toolId || `TOOL-${idx}`,
-                    toolCode: t.toolCode || "",
-                    materialCode: t.toolCode || t.materialCode || `MAT-${1000 + idx}`,
-                    description: t.description || "Tool Item",
-                    quantity: Number(t.quantity || 1),
-                    unit: t.unit || "NOS",
-                    rate: Number(t.rate || 0),
-                    remarks: t.remarks || "",
-                    status: "Available"
-                })),
+                selectedTools: (challan.items || [])
+                    .filter((t: any) => t.returnStatus !== "Returned" && t.returnStatus !== "Missing")
+                    .map((t: any, idx: number) => ({
+                        _id: t.tool?._id || t.tool,
+                        toolId: t.toolId || `TOOL-${idx}`,
+                        toolCode: t.toolCode || "",
+                        materialCode: t.toolCode || t.materialCode || `MAT-${1000 + idx}`,
+                        description: t.description || "Tool Item",
+                        quantity: Number(t.quantity || 1),
+                        unit: t.unit || "NOS",
+                        rate: Number(t.rate || 0),
+                        remarks: t.remarks || "",
+                        isPrinted: typeof t.tool === "object" && t.tool !== null && "isPrinted" in t.tool ? Boolean(t.tool.isPrinted) : true,
+                        status: "Available"
+                    })),
                 vendor: challan.vendor,
                 storeId: challan.store?._id || challan.store,
                 siteCode: "",

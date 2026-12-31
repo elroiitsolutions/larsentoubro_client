@@ -85,7 +85,6 @@ export function UserAccessPage() {
     // Permissions and scopes state
     const [allowedPages, setAllowedPages] = React.useState<string[]>([])
     const [hasInspectionAccess, setHasInspectionAccess] = React.useState<boolean>(false)
-    const [canCreateUser, setCanCreateUser] = React.useState<boolean>(false)
     const [parentUserRecord, setParentUserRecord] = React.useState<UserRecord | null>(null)
     const [allProjects, setAllProjects] = React.useState<any[]>([])
     const [allStores, setAllStores] = React.useState<any[]>([])
@@ -109,6 +108,11 @@ export function UserAccessPage() {
                 storeService.getStores(),
             ])
 
+            const projectsData = projRes.success ? (projRes.data || []) : []
+            const storesData = storeRes.success ? (storeRes.data || []) : []
+            setAllProjects(projectsData)
+            setAllStores(storesData)
+
             if (userRes.success && userRes.data) {
                 const u = userRes.data
                 setUserRecord(u)
@@ -121,7 +125,6 @@ export function UserAccessPage() {
                 const withScanner = initialPages.includes("/qr-scanner") ? initialPages : ["/qr-scanner", ...initialPages]
                 setAllowedPages(withScanner)
                 setHasInspectionAccess(Boolean(u.role === "Admin" || u.hasInspectionAccess))
-                setCanCreateUser(Boolean(u.role === "Admin" || u.canCreateUser))
 
                 // If subuser, fetch parent user record to constrain options
                 if (u.role === "Subuser" && u.parentUser) {
@@ -138,29 +141,27 @@ export function UserAccessPage() {
                     }
                 }
 
-                const pIds = (u.projects || []).map((p: any) =>
-                    typeof p === "object" ? p._id : p
-                )
-                setSelectedProjects(pIds)
-                if (pIds.length > 0 && u.role !== "Vendor" && !withScanner.includes("/projects")) {
-                    setAllowedPages([...withScanner, "/projects"])
-                }
+                if (u.role === "Admin") {
+                    setSelectedProjects(projectsData.map((p: any) => String(p._id)))
+                    setSelectedStores(storesData.map((s: any) => String(s._id)))
+                } else {
+                    const pIds = (u.projects || []).map((p: any) =>
+                        String(typeof p === "object" ? p._id : p)
+                    )
+                    setSelectedProjects(pIds)
+                    if (pIds.length > 0 && u.role !== "Vendor" && !withScanner.includes("/projects")) {
+                        setAllowedPages([...withScanner, "/projects"])
+                    }
 
-                const sIds = (u.stores || []).map((s: any) =>
-                    typeof s === "object" ? s._id : s
-                )
-                setSelectedStores(sIds)
+                    const sIds = (u.stores || []).map((s: any) =>
+                        String(typeof s === "object" ? s._id : s)
+                    )
+                    setSelectedStores(sIds)
+                }
             } else {
                 toast.error("User not found.")
                 navigate("/users")
                 return
-            }
-
-            if (projRes.success) {
-                setAllProjects(projRes.data || [])
-            }
-            if (storeRes.success) {
-                setAllStores(storeRes.data || [])
             }
         } catch (error: any) {
             console.error("Failed to load user permissions data:", error)
@@ -175,8 +176,9 @@ export function UserAccessPage() {
         loadAllData()
     }, [loadAllData])
 
-    // Compute stores belonging ONLY to selected projects
+    // Compute stores belonging ONLY to selected projects (Admin gets all stores)
     const availableStoresForProjects = React.useMemo(() => {
+        if (userRecord?.role === "Admin") return allStores
         if (selectedProjects.length === 0) return []
         return allStores.filter((s) => {
             const storeProjId =
@@ -186,15 +188,16 @@ export function UserAccessPage() {
                     : s.project)
             return selectedProjects.includes(String(storeProjId))
         })
-    }, [allStores, selectedProjects])
+    }, [allStores, selectedProjects, userRecord?.role])
 
     // Automatically remove stores that don't belong to selected projects
     React.useEffect(() => {
+        if (userRecord?.role === "Admin") return
         const availableStoreIds = availableStoresForProjects.map((s) => String(s._id))
         setSelectedStores((prev) =>
             prev.filter((storeId) => availableStoreIds.includes(String(storeId)))
         )
-    }, [availableStoresForProjects])
+    }, [availableStoresForProjects, userRecord?.role])
 
     // Filtered Projects for display
     const filteredProjects = React.useMemo(() => {
@@ -272,6 +275,7 @@ export function UserAccessPage() {
     }
 
     const toggleProject = (projId: string) => {
+        if (userRecord?.role === "Admin") return
         setSelectedProjects((prev) => {
             const exists = prev.includes(projId)
             const next = exists ? prev.filter((id) => id !== projId) : [...prev, projId]
@@ -283,6 +287,7 @@ export function UserAccessPage() {
     }
 
     const toggleStore = (storeId: string) => {
+        if (userRecord?.role === "Admin") return
         setSelectedStores((prev) =>
             prev.includes(storeId)
                 ? prev.filter((id) => id !== storeId)
@@ -304,6 +309,7 @@ export function UserAccessPage() {
     }
 
     const handleSelectAllFilteredProjects = () => {
+        if (userRecord?.role === "Admin") return
         const filteredIds = filteredProjects.map((p) => p._id)
         const allFilteredSelected = filteredIds.every((id) =>
             selectedProjects.includes(id)
@@ -323,6 +329,7 @@ export function UserAccessPage() {
     }
 
     const handleSelectAllFilteredStores = () => {
+        if (userRecord?.role === "Admin") return
         const filteredIds = filteredStores.map((s) => s._id)
         const allFilteredSelected = filteredIds.every((id) =>
             selectedStores.includes(id)
@@ -396,9 +403,9 @@ export function UserAccessPage() {
                 phonenumber: phone.trim(),
                 allowedPages: Array.from(new Set(finalAllowedPages)),
                 hasInspectionAccess: userRecord.role === "Admin" ? true : (parentAllowsInspection && hasInspectionAccess),
-                canCreateUser: userRecord.role === "Admin" ? true : userRecord.role === "Subuser" ? false : canCreateUser,
-                projects: selectedProjects,
-                stores: selectedStores,
+                canCreateUser: userRecord.role === "Admin" ? true : userRecord.role === "Subuser" ? false : hasPagePermission(finalAllowedPages, "/users"),
+                projects: userRecord.role === "Admin" ? allProjects.map((p) => p._id) : selectedProjects,
+                stores: userRecord.role === "Admin" ? allStores.map((s) => s._id) : selectedStores,
             }
 
             const res = (userRecord.role === "Subuser" && currentUser?.role !== "Admin")
@@ -688,7 +695,7 @@ export function UserAccessPage() {
                 </CardContent>
             </Card>
 
-            {/* SECTION: OPERATIONAL & ACTION PERMISSIONS (INSPECTION ACCESS & CREATE USER) */}
+            {/* SECTION: OPERATIONAL & ACTION PERMISSIONS (INSPECTION ACCESS) */}
             <Card className="rounded-xl border border-border/60 bg-card/60 backdrop-blur-xs shadow-2xs overflow-hidden shrink-0">
                 <CardHeader className="flex flex-row items-center justify-between gap-3 border-b border-border/50 bg-muted/20 px-3.5 py-2 sm:px-4 sm:py-2.5">
                     <div className="flex items-center gap-2">
@@ -704,13 +711,6 @@ export function UserAccessPage() {
                                 : "bg-muted text-muted-foreground border-border"
                         }`}>
                             {userRecord?.role === "Admin" ? "Admin Unrestricted" : hasInspectionAccess ? "Inspection: Granted" : "Inspection: Disabled"}
-                        </span>
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                            (userRecord?.role === "Admin" || canCreateUser)
-                                ? "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30"
-                                : "bg-muted text-muted-foreground border-border"
-                        }`}>
-                            {userRecord?.role === "Admin" ? "Create User: Admin" : canCreateUser ? "Create User: Granted" : "Create User: Disabled"}
                         </span>
                     </div>
                 </CardHeader>
@@ -788,93 +788,9 @@ export function UserAccessPage() {
                                         : "bg-muted-foreground/30"
                                 }`}
                             >
-                                <span
+                                    <span
                                     className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
                                         (userRecord?.role === "Admin" || (hasInspectionAccess && parentAllowsInspection))
-                                            ? "translate-x-4"
-                                            : "translate-x-0"
-                                    }`}
-                                />
-                            </button>
-                        </div>
-                    </div>
-
-                    {/* Create & Manage Subusers Permission Card */}
-                    <div
-                        onClick={() => {
-                            if (userRecord?.role !== "Admin" && userRecord?.role !== "Subuser") {
-                                setCanCreateUser(prev => !prev)
-                            }
-                        }}
-                        className={`flex items-center justify-between gap-3 p-3 rounded-lg border transition-all ${
-                            userRecord?.role === "Admin" || userRecord?.role === "Subuser"
-                                ? "cursor-default opacity-95"
-                                : "cursor-pointer hover:border-border"
-                        } ${
-                            (userRecord?.role === "Admin" || canCreateUser)
-                                ? "bg-blue-500/5 border-blue-500/40 text-foreground"
-                                : "bg-background/60 border-border/70 text-muted-foreground"
-                        }`}
-                    >
-                        <div className="flex items-start gap-2.5 min-w-0">
-                            <div className={`size-8 rounded-lg flex items-center justify-center shrink-0 border transition-colors ${
-                                (userRecord?.role === "Admin" || canCreateUser)
-                                    ? "bg-blue-500/15 border-blue-500/30 text-blue-600 dark:text-blue-400"
-                                    : "bg-muted border-border text-muted-foreground"
-                            }`}>
-                                <UsersIcon className="size-4" />
-                            </div>
-                            <div>
-                                <div className="flex items-center gap-2">
-                                    <h4 className="text-xs sm:text-sm font-bold text-foreground">
-                                        Create & Manage Subusers
-                                    </h4>
-                                    {(userRecord?.role === "Admin" || canCreateUser) ? (
-                                        <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-blue-500/15 text-blue-600 border border-blue-500/30">
-                                            Active
-                                        </span>
-                                    ) : (
-                                        <span className="text-[9px] font-semibold px-1.5 py-0.2 rounded-full bg-slate-500/15 text-slate-500 border border-slate-500/20">
-                                            Disabled
-                                        </span>
-                                    )}
-                                </div>
-                                <p className="text-[11px] text-muted-foreground mt-0.5 leading-normal">
-                                    Allows this user to create and manage their own subusers, assign authorized page and inventory permissions, and approve or reject subuser login requests.
-                                </p>
-                                {userRecord?.role === "Admin" && (
-                                    <p className="text-[10px] text-blue-500 font-medium mt-0.5">
-                                        Admin accounts automatically have full user and subuser creation privileges.
-                                    </p>
-                                )}
-                                {userRecord?.role === "Subuser" && (
-                                    <p className="text-[10px] text-amber-500 font-medium mt-0.5">
-                                        Subuser accounts cannot create or manage other users.
-                                    </p>
-                                )}
-                            </div>
-                        </div>
-
-                        {/* Interactive toggle control */}
-                        <div className="shrink-0 flex items-center">
-                            <button
-                                type="button"
-                                disabled={userRecord?.role === "Admin" || userRecord?.role === "Subuser"}
-                                onClick={(e) => {
-                                    e.stopPropagation()
-                                    if (userRecord?.role !== "Admin" && userRecord?.role !== "Subuser") {
-                                        setCanCreateUser(prev => !prev)
-                                    }
-                                }}
-                                className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none disabled:cursor-not-allowed ${
-                                    (userRecord?.role === "Admin" || canCreateUser)
-                                        ? "bg-blue-600"
-                                        : "bg-muted-foreground/30"
-                                }`}
-                            >
-                                <span
-                                    className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
-                                        (userRecord?.role === "Admin" || canCreateUser)
                                             ? "translate-x-4"
                                             : "translate-x-0"
                                     }`}
@@ -898,17 +814,23 @@ export function UserAccessPage() {
                         </CardDescription>
                     </div>
                     <div className="flex items-center gap-2.5 shrink-0">
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={handleSelectAllFilteredProjects}
-                            className="h-7 rounded-lg text-[11px] font-semibold px-2.5 cursor-pointer"
-                        >
-                            {filteredProjects.length > 0 &&
-                            filteredProjects.every((p) => selectedProjects.includes(p._id))
-                                ? "Deselect All Filtered"
-                                : "Select All Filtered"}
-                        </Button>
+                        {isAdmin ? (
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
+                                All Projects (Admin)
+                            </span>
+                        ) : (
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={handleSelectAllFilteredProjects}
+                                className="h-7 rounded-lg text-[11px] font-semibold px-2.5 cursor-pointer"
+                            >
+                                {filteredProjects.length > 0 &&
+                                filteredProjects.every((p) => selectedProjects.includes(p._id))
+                                    ? "Deselect All Filtered"
+                                    : "Select All Filtered"}
+                            </Button>
+                        )}
                     </div>
                 </CardHeader>
                 <CardContent className="p-3 sm:p-3.5 space-y-3">
@@ -967,8 +889,10 @@ export function UserAccessPage() {
                                 return (
                                     <div
                                         key={p._id}
-                                        onClick={() => toggleProject(p._id)}
-                                        className={`flex items-start justify-between p-2.5 rounded-lg border cursor-pointer transition-all gap-2 ${
+                                        onClick={() => !isAdmin && toggleProject(p._id)}
+                                        className={`flex items-start justify-between p-2.5 rounded-lg border transition-all gap-2 ${
+                                            isAdmin ? "cursor-default opacity-95" : "cursor-pointer"
+                                        } ${
                                             isChecked
                                                 ? "bg-primary/10 border-primary text-foreground shadow-xs font-semibold"
                                                 : "bg-background/60 border-border/70 text-muted-foreground hover:border-border hover:text-foreground"
@@ -1028,17 +952,23 @@ export function UserAccessPage() {
                     </div>
                     {selectedProjects.length > 0 && availableStoresForProjects.length > 0 && (
                         <div className="flex items-center gap-2.5 shrink-0">
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={handleSelectAllFilteredStores}
-                                className="h-7 rounded-lg text-[11px] font-semibold px-2.5 cursor-pointer"
-                            >
-                                {filteredStores.length > 0 &&
-                                filteredStores.every((s) => selectedStores.includes(s._id))
-                                    ? "Deselect All Filtered"
-                                    : "Assign All Filtered"}
-                            </Button>
+                            {isAdmin ? (
+                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
+                                    All Stores (Admin)
+                                </span>
+                            ) : (
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={handleSelectAllFilteredStores}
+                                    className="h-7 rounded-lg text-[11px] font-semibold px-2.5 cursor-pointer"
+                                >
+                                    {filteredStores.length > 0 &&
+                                    filteredStores.every((s) => selectedStores.includes(s._id))
+                                        ? "Deselect All Filtered"
+                                        : "Assign All Filtered"}
+                                </Button>
+                            )}
                         </div>
                     )}
                 </CardHeader>
@@ -1122,8 +1052,10 @@ export function UserAccessPage() {
                                                         return (
                                                             <div
                                                                 key={s._id}
-                                                                onClick={() => toggleStore(s._id)}
-                                                                className={`flex items-start justify-between p-2.5 rounded-lg border cursor-pointer transition-all gap-2 ${
+                                                                onClick={() => !isAdmin && toggleStore(s._id)}
+                                                                className={`flex items-start justify-between p-2.5 rounded-lg border transition-all gap-2 ${
+                                                                    isAdmin ? "cursor-default opacity-95" : "cursor-pointer"
+                                                                } ${
                                                                     isChecked
                                                                         ? "bg-primary/10 border-primary text-foreground shadow-xs font-semibold"
                                                                         : "bg-background/60 border-border/70 text-muted-foreground hover:border-border hover:text-foreground"

@@ -17,6 +17,12 @@ import {
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import {
     SearchIcon,
     Loader2,
     RotateCcw,
@@ -30,7 +36,8 @@ import {
     ChevronLeft,
     ChevronRight,
     ChevronsLeft,
-    ChevronsRight
+    ChevronsRight,
+    Check
 } from "lucide-react"
 import toolService, { type ToolRecord } from "@/services/tool.service"
 import { toast } from "sonner"
@@ -45,6 +52,23 @@ const cleanToolId = (id?: string) => {
         .replace(/^__TRASHED_[^_]+_/, '')
         .replace(/^__RESTORE_TEMP_[^_]+_/, '');
 };
+
+const PAGE_SIZE_OPTIONS = [10, 15, 30, 50, 100, 200];
+const executeBulkInChunks = async (
+    ids: string[],
+    actionFn: (chunkIds: string[]) => Promise<{ success?: boolean; data?: { count?: number } }>,
+    chunkSize = 1000
+): Promise<number> => {
+    let totalProcessed = 0
+    for (let i = 0; i < ids.length; i += chunkSize) {
+        const chunk = ids.slice(i, i + chunkSize)
+        const res = await actionFn(chunk)
+        if (res?.success) {
+            totalProcessed += Number(res.data?.count ?? chunk.length)
+        }
+    }
+    return totalProcessed
+}
 
 export function TrashPage() {
     const { user } = useAuth()
@@ -82,7 +106,7 @@ export function TrashPage() {
 
     // Pagination & Search
     const [page, setPage] = useState(1)
-    const [limit] = useState(10)
+    const [limit, setLimit] = useState(10)
     const [total, setTotal] = useState(0)
     const [totalPages, setTotalPages] = useState(1)
     const [search, setSearch] = useState("")
@@ -160,14 +184,63 @@ export function TrashPage() {
         try {
             setIsSelectingAll(true)
             const res = await toolService.getDeletedTools({
+                search,
+                onlyIds: "true"
+            }) as any
+            const allIds: string[] = Array.isArray(res?.ids)
+                ? res.ids
+                : Array.isArray(res?.data)
+                ? res.data.map((t: any) => t._id)
+                : []
+            if (res?.success) {
+                if (allIds.length === 0) {
+                    setSelectedIds(new Set())
+                    toast.info("No deleted tools remaining in Trash")
+                    fetchDeletedTools()
+                    return
+                }
+                const next = new Set<string>(allIds)
+                setSelectedIds(next)
+                toast.success(`Selected all ${allIds.length} deleted tools`)
+                return
+            }
+
+            const collectedIds = new Set<string>()
+            const pageLimit = 200
+
+            const firstRes = await toolService.getDeletedTools({
                 page: "1",
-                limit: "10000",
+                limit: String(pageLimit),
                 search
             })
-            if (res?.success && res.data) {
-                const next = new Set<string>(res.data.map((t: any) => t._id))
-                setSelectedIds(next)
-                toast.success(`Selected all ${res.data.length} deleted tools`)
+            if (firstRes?.success && Array.isArray(firstRes.data)) {
+                firstRes.data.forEach((t: any) => t?._id && collectedIds.add(t._id))
+                const serverTotalPages = Math.max(1, Number(firstRes.totalPages || 1))
+                for (let startPage = 2; startPage <= serverTotalPages; startPage += 5) {
+                    const batchPages: number[] = []
+                    for (let p = startPage; p < startPage + 5 && p <= serverTotalPages; p++) {
+                        batchPages.push(p)
+                    }
+                    const batchResults = await Promise.all(
+                        batchPages.map((p) =>
+                            toolService.getDeletedTools({
+                                page: String(p),
+                                limit: String(pageLimit),
+                                search
+                            })
+                        )
+                    )
+                    batchResults.forEach((pageRes) => {
+                        if (pageRes?.success && Array.isArray(pageRes.data)) {
+                            pageRes.data.forEach((t: any) => t?._id && collectedIds.add(t._id))
+                        }
+                    })
+                }
+            }
+
+            if (collectedIds.size > 0) {
+                setSelectedIds(collectedIds)
+                toast.success(`Selected all ${collectedIds.size} deleted tools`)
             }
         } catch (err: any) {
             console.error("Error selecting all deleted tools:", err)
@@ -241,11 +314,9 @@ export function TrashPage() {
                 setDeletedTools(prev => prev.filter(t => !selectedIds.has(t._id)))
                 setTotal(prev => Math.max(0, prev - ids.length))
                 handleClearSelection()
-                const res = await toolService.bulkRestoreTools(ids)
-                if (res.success) {
-                    toast.success(res.message || "Selected tools restored successfully")
-                    fetchDeletedTools()
-                }
+                const restoredTotal = await executeBulkInChunks(ids, toolService.bulkRestoreTools)
+                toast.success(`Successfully restored ${restoredTotal || ids.length} tools`)
+                fetchDeletedTools()
             } else if (dialogState.type === 'permanent' && dialogState.targetId) {
                 const targetId = dialogState.targetId
                 setDeletedTools(prev => prev.filter(t => t._id !== targetId))
@@ -265,15 +336,16 @@ export function TrashPage() {
                 setDeletedTools(prev => prev.filter(t => !selectedIds.has(t._id)))
                 setTotal(prev => Math.max(0, prev - ids.length))
                 handleClearSelection()
-                const res = await toolService.bulkPermanentDeleteTools(ids)
-                if (res.success) {
-                    toast.success(res.message || "Selected tools permanently deleted")
-                    fetchDeletedTools()
-                }
+                const deletedTotal = await executeBulkInChunks(ids, toolService.bulkPermanentDeleteTools)
+                toast.success(`Successfully permanently deleted ${deletedTotal || ids.length} tools`)
+                fetchDeletedTools()
             }
         } catch (error: any) {
             console.error(error)
-            toast.error(error?.response?.data?.message || "Action failed")
+            const msg = error?.code === 'ECONNABORTED'
+                ? "Request timed out — refreshing Trash to check latest status"
+                : (error?.response?.data?.message || "Action failed")
+            toast.error(msg)
             fetchDeletedTools()
         } finally {
             setActionLoading(false)
@@ -309,9 +381,9 @@ export function TrashPage() {
             </div>
 
             <Card className="flex-1 min-h-0 flex flex-col border-border/50 shadow-2xs overflow-hidden rounded-xl bg-gradient-to-b from-background to-background/50 backdrop-blur-xl">
-                {/* Search Bar */}
+                {/* Search Bar & Rows Per Page */}
                 <div className="p-2.5 sm:p-3 border-b bg-muted/20 shrink-0">
-                    <div className="flex flex-col sm:flex-row items-center gap-2.5">
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
                         <div className="relative group flex-1 w-full">
                             <SearchIcon className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground group-focus-within:text-primary transition-colors pointer-events-none" />
                             <Input
@@ -320,6 +392,47 @@ export function TrashPage() {
                                 value={search}
                                 onChange={(e) => { setSearch(e.target.value); setPage(1); setSelectedIds(new Set()); }}
                             />
+                        </div>
+                        <div className="flex items-center justify-end gap-2 shrink-0">
+                            <span className="text-xs text-muted-foreground font-medium whitespace-nowrap">
+                                Rows per page
+                            </span>
+                            <DropdownMenu>
+                                <DropdownMenuTrigger
+                                    render={
+                                        <button
+                                            type="button"
+                                            className="h-7.5 px-2.5 rounded-lg border border-border/80 bg-background/50 hover:bg-background text-foreground text-xs font-bold flex items-center justify-between gap-1.5 transition-all cursor-pointer shadow-2xs focus:outline-none focus:ring-1 focus:ring-primary shrink-0"
+                                            title="Rows per page"
+                                        />
+                                    }
+                                >
+                                    <span>{limit}</span>
+                                    <ChevronDown className="size-3.5 text-muted-foreground stroke-[2.2]" />
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="w-24 min-w-[6rem] p-1 rounded-xl shadow-lg border border-border bg-popover z-50">
+                                    {PAGE_SIZE_OPTIONS.map((size) => {
+                                        const isSelected = limit === size
+                                        return (
+                                            <DropdownMenuItem
+                                                key={size}
+                                                onClick={() => {
+                                                    setLimit(size)
+                                                    setPage(1)
+                                                }}
+                                                className={`flex items-center justify-between px-2.5 py-1.5 text-xs font-medium rounded-lg cursor-pointer transition-colors ${
+                                                    isSelected
+                                                        ? "bg-muted/80 text-foreground font-bold"
+                                                        : "text-foreground/80 hover:bg-muted hover:text-foreground"
+                                                }`}
+                                            >
+                                                <span>{size}</span>
+                                                {isSelected && <Check className="size-3.5 text-foreground/80 stroke-[2.5]" />}
+                                            </DropdownMenuItem>
+                                        )
+                                    })}
+                                </DropdownMenuContent>
+                            </DropdownMenu>
                         </div>
                     </div>
                 </div>

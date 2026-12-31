@@ -348,6 +348,7 @@ export function ChallanDetailModal({ open, onOpenChange, challan: initialChallan
                                                     unit: t.unit || "NOS",
                                                     rate: Number(t.rate || 0),
                                                     remarks: t.remarks || "",
+                                                    isPrinted: typeof t.tool === "object" && t.tool !== null && "isPrinted" in t.tool ? Boolean(t.tool.isPrinted) : true,
                                                     status: "Moving"
                                                 })),
                                             vendor: challan.vendor,

@@ -1,10 +1,26 @@
 import api, { buildApiUrl } from "@/lib/axios";
 
+export interface CompatiblePartItem {
+    _id: string;
+    toolId: string;
+    description: string;
+    partType: 'A' | 'B';
+    partDisplay: 'A Tool' | 'B Tool';
+    assemblyFamily: string;
+    status: string;
+    serialNumber?: number | null;
+}
+
 export interface ToolRecord {
     _id: string;
     toolId?: string;
     toolCode?: string;
     description?: string;
+    partType?: 'A' | 'B' | null;
+    partDisplay?: 'A Tool' | 'B Tool' | string | null;
+    assemblyFamily?: string | null;
+    compatibleCount?: number;
+    compatibleTools?: CompatiblePartItem[];
     toolType?: string;
     status: string;
     makeYear?: string;
@@ -239,7 +255,7 @@ export const toolService = {
     getDeletedTools: async (queryParams?: Record<string, string>): Promise<ToolListResponse> => {
         const query = new URLSearchParams(queryParams || {});
         const url = `/api/tools/trash?${query.toString()}`;
-        const response = await api.get<ToolListResponse>(url);
+        const response = await api.get<ToolListResponse>(url, { timeout: 60000 });
         return response.data;
     },
 
@@ -257,7 +273,7 @@ export const toolService = {
      */
     bulkRestoreTools: async (toolIds: string[]): Promise<{ success: boolean; message?: string; data?: any }> => {
         const url = `/api/tools/bulk-restore`;
-        const response = await api.post<{ success: boolean; message?: string; data?: any }>(url, { toolIds });
+        const response = await api.post<{ success: boolean; message?: string; data?: any }>(url, { toolIds }, { timeout: 120000 });
         return response.data;
     },
 
@@ -275,7 +291,7 @@ export const toolService = {
      */
     bulkPermanentDeleteTools: async (toolIds: string[]): Promise<{ success: boolean; message?: string; data?: any }> => {
         const url = `/api/tools/bulk-permanent-delete`;
-        const response = await api.post<{ success: boolean; message?: string; data?: any }>(url, { toolIds });
+        const response = await api.post<{ success: boolean; message?: string; data?: any }>(url, { toolIds }, { timeout: 120000 });
         return response.data;
     },
 

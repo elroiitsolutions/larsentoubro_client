@@ -19,6 +19,11 @@ interface Props {
     activities: ActivityItem[];
 }
 
+const stripTrashPrefix = (val?: string) => {
+    if (!val) return "";
+    return String(val).replace(/(?:__TRASHED_|__RESTORE_TEMP_)[^_\s,]+_/g, "");
+};
+
 export const RecentActivityFeed: React.FC<Props> = ({ activities }) => {
     const formatDate = (dateStr: string | Date) => {
         try {
@@ -128,7 +133,7 @@ export const RecentActivityFeed: React.FC<Props> = ({ activities }) => {
 
         return (
             <p className="text-xs text-foreground/90 leading-snug">
-                {details}
+                {stripTrashPrefix(details)}
             </p>
         );
     };
@@ -192,7 +197,7 @@ export const RecentActivityFeed: React.FC<Props> = ({ activities }) => {
                                     <div className="flex items-center gap-2 flex-wrap min-w-0">
                                         {getActionBadge(act.action)}
                                         <span className="text-xs font-mono font-bold text-foreground bg-muted/60 px-2 py-0.5 rounded border border-border/40">
-                                            {act.toolId}
+                                            {stripTrashPrefix(act.toolId)}
                                         </span>
                                     </div>
                                     <span className="text-[10px] text-muted-foreground flex items-center gap-1 font-mono shrink-0">

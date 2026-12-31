@@ -19,9 +19,11 @@ interface DynamicFormSheetProps {
     submitMethod?: "POST" | "PUT" | "PATCH"
     additionalData?: Record<string, any>
     defaultValues?: any
+    title?: string
+    description?: string
 }
 
-export function DynamicFormSheet({ isOpen, onClose, formSlug, onSubmitSuccess, submitEndpoint, submitMethod, additionalData, defaultValues }: DynamicFormSheetProps) {
+export function DynamicFormSheet({ isOpen, onClose, formSlug, onSubmitSuccess, submitEndpoint, submitMethod, additionalData, defaultValues, title, description }: DynamicFormSheetProps) {
     const [formDefinition, setFormDefinition] = useState<any | null>(null)
     const [loading, setLoading] = useState(true)
 
@@ -65,10 +67,10 @@ export function DynamicFormSheet({ isOpen, onClose, formSlug, onSubmitSuccess, s
             <SheetContent className="w-full !max-w-[95vw] sm:!max-w-[500px] md:!max-w-[540px] flex flex-col h-full max-h-screen overflow-hidden p-0 bg-background shadow-2xl">
                 <SheetHeader className="px-6 py-4 border-b border-border/60 shrink-0 bg-muted/20">
                     <SheetTitle className="text-lg font-bold text-foreground">
-                        {formDefinition ? formDefinition.name : "Loading..."}
+                        {title || (formDefinition ? formDefinition.name : "Loading...")}
                     </SheetTitle>
                     <SheetDescription className="text-xs text-muted-foreground">
-                        {formDefinition ? formDefinition.description : "Please wait"}
+                        {description || (formDefinition ? formDefinition.description : "Please wait")}
                     </SheetDescription>
                 </SheetHeader>
                 <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-4">

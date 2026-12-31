@@ -28,6 +28,7 @@ import { ScrapPage } from "@/pages/stores/ScrapPage"
 import { NotFoundPage } from "@/pages/NotFoundPage"
 import { NoAccessPage } from "@/pages/NoAccessPage"
 import { QRScannerPage } from "@/pages/guest/QRScannerPage"
+import { SplitToolScannerPage } from "@/pages/tools/SplitToolScannerPage"
 import { getDefaultAllowedPath } from "@/utils/navigation"
 
 function ProtectedRoute() {
@@ -52,7 +53,7 @@ function GuestRouteGuard() {
     const { user } = useAuth()
     const location = useLocation()
 
-    if (user?.role === "Guest" && location.pathname !== "/qr-scanner") {
+    if (user?.role === "Guest" && location.pathname !== "/qr-scanner" && location.pathname !== "/split-tool-scanner") {
         return <Navigate to="/qr-scanner" replace />
     }
 
@@ -123,6 +124,7 @@ function AppRoutes() {
                     <Route element={<GuestRouteGuard />}>
                         <Route index element={<IndexRedirect />} />
                         <Route path="/qr-scanner" element={<QRScannerPage />} />
+                        <Route path="/split-tool-scanner" element={<SplitToolScannerPage />} />
                         <Route path="/no-access" element={<NoAccessPage />} />
                         <Route path="/dashboard" element={<DashboardPage />} />
                         <Route path="/projects" element={<ProjectsPage />} />

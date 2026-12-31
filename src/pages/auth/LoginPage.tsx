@@ -5,7 +5,7 @@ const BG_VIDEO_URL = "/new-login-bg.mp4"
 
 export function LoginPage() {
     return (
-        <div className="h-full w-full relative bg-slate-950 overflow-y-auto overflow-x-hidden flex flex-col select-none">
+        <div className="fixed inset-0 h-dvh w-full bg-slate-950 overflow-hidden flex flex-col select-none">
             {/* FIXED BACKGROUND VIDEO LAYER WITH SUBTLE INDUSTRIAL VIGNETTE FOR CONTRAST */}
             <div className="fixed inset-0 z-0 overflow-hidden pointer-events-none">
                 <video
@@ -38,16 +38,16 @@ export function LoginPage() {
                 </div>
             </div>
 
-            {/* MAIN CONTENT: CENTERED IN BOTH X AND Y */}
-            <div className="min-h-full w-full flex flex-col items-center justify-center p-4 sm:p-6 relative z-10">
-                <div className="w-full max-w-[420px] my-auto py-16 sm:py-20 flex flex-col items-center justify-center">
+            {/* MAIN CONTENT: STATIC & CENTERED IN BOTH X AND Y */}
+            <div className="flex-1 w-full flex flex-col items-center justify-center px-4 sm:px-6 relative z-10 overflow-hidden">
+                <div className="w-full max-w-[420px] flex flex-col items-center justify-center">
                     {/* Centered Glassmorphic Login Card (no CSS filter on wrapper so backdrop-blur works cleanly) */}
                     <div className="w-full">
                         <LoginForm />
                     </div>
 
                     {/* Sub-footer */}
-                    <div className="mt-6 text-center text-[11px] text-white font-medium leading-relaxed drop-shadow-md">
+                    <div className="mt-4 text-center text-[11px] text-white font-medium leading-relaxed drop-shadow-md">
                         Protected by Enterprise Two-Factor Authentication<br />
                         &copy; {new Date().getFullYear()} Larsen &amp; Toubro Limited. All rights reserved.
                     </div>
